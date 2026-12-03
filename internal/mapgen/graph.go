@@ -20,6 +20,9 @@ type Change struct {
 	Status   string
 	Archived bool
 	Date     string // YYYY-MM-DD; only set when Archived.
+	// Entry is the file, relative to the change dir, that map.md links to.
+	// Empty means proposal.md.
+	Entry string
 }
 
 // Edge is a [[capability]] reference found in one of a change's markdown

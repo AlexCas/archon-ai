@@ -55,6 +55,20 @@ scoop install archon
 go install github.com/archon-ai/archon/cmd/archon@latest
 ```
 
+### Windows (from source)
+
+The Scoop manifest can lag behind the latest release, so build from a clone:
+
+```powershell
+winget install GoLang.Go jqlang.jq
+go install ./cmd/archon
+```
+
+- Git for Windows is required: the Claude hooks are `sh` scripts.
+- `jq` is required by those hooks; without it they allow everything.
+- Without Developer Mode, skills are copied instead of symlinked. After
+  `archon update`, re-run `archon init` in each project to refresh its copy.
+
 ### Update
 
 ```bash
@@ -294,7 +308,7 @@ archon CLI → cobra root
 ## Requirements
 
 - Go 1.25+ (for building from source)
-- macOS or Linux (Windows support planned)
+- macOS, Linux, or Windows (see [Windows](#windows-from-source))
 - Terminal with color support (for TUI)
 
 ## Checklist

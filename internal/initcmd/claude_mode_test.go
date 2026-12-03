@@ -6,11 +6,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/archon-ai/archon/internal/config"
+	"github.com/archon-ai/archon/skills"
 )
 
 // parseFrontmatter parses a minimal YAML frontmatter block from the start of
@@ -185,7 +187,7 @@ func TestWriteClaudeAgents_BareAliasModelUnchanged(t *testing.T) {
 	}
 }
 
-// 5.4: Body references "skills/sdd-<phase>/SKILL.md" and is non-empty after frontmatter.
+// 5.4: Body references ".claude/skills/sdd-<phase>/SKILL.md" and is non-empty after frontmatter.
 // Judge is exempt from the generic sdd-skill-ref rule.
 func TestWriteClaudeAgents_BodyPointsAtPhaseSkill(t *testing.T) {
 	dir := t.TempDir()
@@ -212,7 +214,7 @@ func TestWriteClaudeAgents_BodyPointsAtPhaseSkill(t *testing.T) {
 		t.Error("archon-design.md body is empty after frontmatter")
 	}
 
-	wantRef := "skills/sdd-design/SKILL.md"
+	wantRef := ".claude/skills/sdd-design/SKILL.md"
 	if !strings.Contains(body, wantRef) {
 		t.Errorf("archon-design.md body missing %q; body = %q", wantRef, body)
 	}
@@ -235,7 +237,7 @@ func TestWriteClaudeAgents_JudgeExemptFromSkillRef(t *testing.T) {
 	for _, phase := range config.PhaseOrder {
 		data := readAgentFile(t, dir, phase)
 		content := string(data)
-		genericRef := "skills/sdd-" + phase + "/SKILL.md"
+		genericRef := ".claude/skills/sdd-" + phase + "/SKILL.md"
 
 		if phase == "judge" {
 			// Judge must NOT contain the generic reference.
@@ -626,5 +628,44 @@ func TestWriteClaudeAgents_MultipleLocalPhasesEachWarn(t *testing.T) {
 	verifyFM := parseFrontmatter(t, readAgentFile(t, dir, "verify"))
 	if verifyFM["model"] != "mistral" {
 		t.Errorf("archon-verify.md frontmatter model = %q, want %q", verifyFM["model"], "mistral")
+	}
+}
+
+// Every skill path init writes for claude must exist in the project.
+func TestRun_ClaudeSkillPathsExist(t *testing.T) {
+	projectDir := t.TempDir()
+	if _, err := Run(Options{
+		HomeDir:      t.TempDir(),
+		ProjectDir:   projectDir,
+		Agent:        "claude",
+		ModelDefault: "sonnet",
+		EmbeddedFS:   skills.FS,
+	}); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	files, err := filepath.Glob(filepath.Join(projectDir, ".claude", "agents", "*.md"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no agent files generated: %v", err)
+	}
+	files = append(files, filepath.Join(projectDir, "CLAUDE.md"))
+
+	// A backtick-quoted path to a skill or skill file, not the "skills/..." note.
+	ref := regexp.MustCompile("`((?:[.]claude/)?skills/[a-z_][^`]*)`")
+	var found int
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("ReadFile(%s) error = %v", f, err)
+		}
+		for _, m := range ref.FindAllStringSubmatch(string(data), -1) {
+			found++
+			if _, err := os.Stat(filepath.Join(projectDir, filepath.FromSlash(m[1]))); err != nil {
+				t.Errorf("%s cites %q, which does not exist", filepath.Base(f), m[1])
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no skill paths found; the check is not exercising anything")
 	}
 }

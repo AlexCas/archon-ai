@@ -5,7 +5,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
+
+	"github.com/archon-ai/archon/internal/config"
+	"github.com/archon-ai/archon/skills"
 )
 
 func TestWriteClaudeHooks_WritesScriptAndSettings(t *testing.T) {
@@ -29,7 +34,7 @@ func TestWriteClaudeHooks_WritesScriptAndSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat hook script: %v", err)
 	}
-	if info.Mode().Perm()&0o100 == 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
 		t.Errorf("hook script is not executable: mode = %v", info.Mode())
 	}
 
@@ -78,7 +83,7 @@ func TestWriteClaudeHooks_WritesSessionStartEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat hook script: %v", err)
 	}
-	if info.Mode().Perm()&0o100 == 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
 		t.Errorf("hook script is not executable: mode = %v", info.Mode())
 	}
 
@@ -121,7 +126,7 @@ func TestWriteClaudeHooks_WritesStateYAMLGuardEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat hook script: %v", err)
 	}
-	if info.Mode().Perm()&0o100 == 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
 		t.Errorf("hook script is not executable: mode = %v", info.Mode())
 	}
 
@@ -315,4 +320,29 @@ func readSettingsJSON(t *testing.T, path string) map[string]any {
 		t.Fatalf("unmarshal %s: %v", path, err)
 	}
 	return doc
+}
+
+// Rollback only removes what the manifest lists, and the hook scripts are
+// selected by path substring, so the match must hold with OS separators.
+func TestRun_ClaudeRegistersHookScriptsForRollback(t *testing.T) {
+	projectDir := t.TempDir()
+	if _, err := Run(Options{
+		HomeDir:    t.TempDir(),
+		ProjectDir: projectDir,
+		Agent:      "claude",
+		EmbeddedFS: skills.FS,
+	}); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	manifest, err := config.LoadManifest(projectDir)
+	if err != nil {
+		t.Fatalf("LoadManifest() error = %v", err)
+	}
+	for _, spec := range claudeHookSpecs {
+		want := filepath.Join(projectDir, ".claude", hookScriptSubdir, spec.ScriptName)
+		if !slices.Contains(manifest.CreatedPaths, want) {
+			t.Errorf("rollback manifest is missing %s", want)
+		}
+	}
 }

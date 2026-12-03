@@ -19,6 +19,7 @@ func TestE2E_InitStatusRollback(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	opencodeDir := filepath.Join(tmpDir, ".opencode")
 	if err := os.MkdirAll(opencodeDir, 0o755); err != nil {
@@ -166,6 +167,7 @@ func TestE2E_InitNoAgent(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	var stdout, stderr bytes.Buffer
 	root := newRootCmd(&stdout, &stderr)
@@ -188,6 +190,7 @@ func TestE2E_RollbackDryRun(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	opencodeDir := filepath.Join(tmpDir, ".opencode")
 	if err := os.MkdirAll(opencodeDir, 0o755); err != nil {

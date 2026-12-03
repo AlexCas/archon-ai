@@ -162,13 +162,30 @@ func scanArchive(fsys fs.FS, capNames map[string]bool) ([]Change, []Edge, error)
 // [[capability]] edges from every markdown artifact under dir.
 func scanChangeDir(fsys fs.FS, dir, name string, capNames map[string]bool) (Change, []Edge, error) {
 	phase, status := readState(fsys, path.Join(dir, "state.yaml"))
-	c := Change{Name: name, Phase: phase, Status: status}
+	c := Change{Name: name, Phase: phase, Status: status, Entry: findEntry(fsys, dir)}
 
 	edges, err := scanEdges(fsys, dir, name, capNames)
 	if err != nil {
 		return Change{}, nil, err
 	}
 	return c, edges, nil
+}
+
+// findEntry picks the file map.md links to for the change at dir. Only the
+// full track writes proposal.md (it returns "" then, the default); fast and
+// bugfix changes skip it, so fall back to the next artifact that exists, and
+// to the change dir itself when there is none.
+func findEntry(fsys fs.FS, dir string) string {
+	if _, err := fs.Stat(fsys, path.Join(dir, "proposal.md")); err == nil {
+		return ""
+	}
+	for _, pattern := range []string{"specs/*/spec.md", "spec.md", "exploration.md", "*.md", "state.yaml"} {
+		// Glob returns matches in lexical order, so the pick is stable.
+		if m, err := fs.Glob(fsys, path.Join(dir, pattern)); err == nil && len(m) > 0 {
+			return strings.TrimPrefix(m[0], dir+"/")
+		}
+	}
+	return "."
 }
 
 type stateYAML struct {

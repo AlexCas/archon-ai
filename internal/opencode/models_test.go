@@ -10,6 +10,7 @@ import (
 // relative to the injected HOME. (C1)
 func TestDefaultCachePath(t *testing.T) {
 	t.Setenv("HOME", "/fakehome")
+	t.Setenv("USERPROFILE", "/fakehome")
 	got, err := DefaultCachePath()
 	if err != nil {
 		t.Fatalf("DefaultCachePath() error = %v", err)

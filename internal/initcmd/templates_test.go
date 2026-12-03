@@ -188,11 +188,10 @@ func TestTemplates_ContainSDDSessionPreflight(t *testing.T) {
 }
 
 func TestTemplates_FiveRules(t *testing.T) {
-	// Rules shared across both harnesses (rules 1, 2, 4-10). Rule 3 is
-	// per-harness (see rule3Want below).
+	// Rules shared across both harnesses (rules 1, 4-10). Rules 2 and 3 are
+	// per-harness (see rule2Want and rule3Want below).
 	sharedRules := []string{
 		"1. Check harness-workflow before any phase transition",
-		"2. Before delegating a phase, run `archon route '<message>'` and use its resolved phase; invoke the model classifier (`skills/sdd-router`) when output is `CLASSIFY`; surface ASK to the user",
 		"4. Write/update SESSION_STATUS.md at the root on every phase transition",
 		"5. After every phase that produces an editable artifact, run the Human Review Gate",
 		"6. After verify, invoke harness-judge",
@@ -205,16 +204,19 @@ func TestTemplates_FiveRules(t *testing.T) {
 	tests := []struct {
 		name      string
 		render    func(TemplateData) (string, error)
+		rule2Want string
 		rule3Want string
 	}{
 		{
 			name:      "AGENTS.md",
 			render:    RenderAgentsMD,
+			rule2Want: "(`skills/sdd-router`) when output is `CLASSIFY`",
 			rule3Want: "3. You MUST delegate each phase by invoking its `archon-<phase>` subagent via your delegation tool — never execute the phase inline on your own model",
 		},
 		{
 			name:      "CLAUDE.md",
 			render:    RenderClaudeMD,
+			rule2Want: "(`.claude/skills/sdd-router`) when output is `CLASSIFY`",
 			rule3Want: "3. You MUST delegate each phase by invoking its `archon-<phase>` subagent via your delegation tool — never execute the phase inline on your own model; do not pass a per-call model parameter",
 		},
 	}
@@ -229,6 +231,10 @@ func TestTemplates_FiveRules(t *testing.T) {
 			content, err := tt.render(data)
 			if err != nil {
 				t.Fatalf("render error = %v", err)
+			}
+
+			if !strings.Contains(content, tt.rule2Want) {
+				t.Errorf("%s missing rule 2 %q", tt.name, tt.rule2Want)
 			}
 
 			// Check shared rules are present in both harness docs.

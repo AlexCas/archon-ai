@@ -64,6 +64,8 @@ func TestStateYAMLGuardScript_Execution(t *testing.T) {
 		{"editing a spec.md is allowed", "/repo/openspec/changes/my-feature/specs/foo/spec.md", false},
 		{"a file that merely contains \"state.yaml\" in its name is allowed", "/repo/openspec/changes/my-feature/not-state.yaml.bak", false},
 		{"an unrelated file is allowed", "/repo/README.md", false},
+		{"a Windows-style state.yaml path is blocked", `C:\repo\openspec\changes\my-feature\state.yaml`, true},
+		{"a Windows-style spec.md path is allowed", `C:\repo\openspec\changes\my-feature\specs\foo\spec.md`, false},
 	}
 
 	for _, tt := range tests {

@@ -96,8 +96,9 @@ func renderClaudeAgent(pm config.PhaseModel) []byte {
 		content += "or re-verify yourself — harness-judge owns the re-apply loop and the gates.\n"
 		return []byte(content)
 	}
-	content += "You are the Archon SDD " + pm.Phase + " executor. Follow `skills/sdd-" + pm.Phase + "/SKILL.md`\n"
+	content += "You are the Archon SDD " + pm.Phase + " executor. Follow `.claude/skills/sdd-" + pm.Phase + "/SKILL.md`\n"
 	content += "for this phase. Do NOT delegate; execute the phase yourself.\n"
+	content += "Skill files cite one another as `skills/...`; those paths are under `.claude/`.\n"
 	return []byte(content)
 }
 

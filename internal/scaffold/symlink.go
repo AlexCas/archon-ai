@@ -41,7 +41,8 @@ func isSymlinkError(err error) bool {
 	return errors.Is(err, syscall.EPERM) ||
 		errors.Is(err, syscall.EINVAL) ||
 		errors.Is(err, syscall.ENOSYS) ||
-		errors.Is(err, syscall.EACCES)
+		errors.Is(err, syscall.EACCES) ||
+		isPlatformSymlinkError(err)
 }
 
 func copyDir(src, dst string) error {

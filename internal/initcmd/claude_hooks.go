@@ -127,6 +127,9 @@ path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null
 
 [ -z "$path" ] && exit 0
 
+# Windows reports file_path with backslashes; match on forward slashes.
+path=$(printf '%s' "$path" | tr '\\' '/')
+
 case "$path" in
   */openspec/changes/*/state.yaml)
     echo "Blocked by archon's state.yaml guard: openspec/changes/*/state.yaml must be modified via 'archon workflow advance', 'archon workflow complete', or 'archon workflow retry' -- never edited directly. Those validate the transition against harness-workflow's Decision Gates and write atomically; a direct edit bypasses both." >&2
@@ -259,7 +262,7 @@ func mergeClaudeHookSettings(projectDir string, specs []hookSpec) (string, error
 			for _, s := range byMatcher[matcher] {
 				handlers = append(handlers, map[string]any{
 					"type":    "command",
-					"command": "${CLAUDE_PROJECT_DIR}/.claude/" + hookScriptSubdir + "/" + s.ScriptName,
+					"command": `"${CLAUDE_PROJECT_DIR}"/.claude/` + hookScriptSubdir + "/" + s.ScriptName,
 				})
 			}
 			kept = append(kept, map[string]any{

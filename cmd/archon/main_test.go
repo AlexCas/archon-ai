@@ -146,7 +146,7 @@ func TestRollbackCommand_DryRun(t *testing.T) {
 
 	manifestContent := `{
   "version": "dev",
-  "paths": ["` + filepath.Join(tmpDir, ".archon", "config.yaml") + `"],
+  "paths": ["` + filepath.ToSlash(filepath.Join(tmpDir, ".archon", "config.yaml")) + `"],
   "original_agents_md_backup": ""
 }`
 	if err := os.WriteFile(filepath.Join(archonDir, "rollback.json"), []byte(manifestContent), 0o644); err != nil {
@@ -184,6 +184,7 @@ func initForUpdate(t *testing.T) (projectDir, homeDir string) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	if err := os.MkdirAll(filepath.Join(tmpDir, ".claude"), 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -317,6 +318,7 @@ func TestInitCommand_WithAgentFlag(t *testing.T) {
 	}
 
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	root := newRootCmd(&stdout, &stderr)
 	root.SetArgs([]string{"init", "--agent", "opencode"})
@@ -358,6 +360,7 @@ func TestInitCommand_JudgeDefaultsToVerifyModel(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
 
 	// Create the .claude dir so the claude agent is accepted.
 	if err := os.MkdirAll(filepath.Join(tmpDir, ".claude"), 0o755); err != nil {

@@ -150,7 +150,7 @@ const orchestratorTrailerHead = `
 // subagent's frontmatter model is the hard gate).
 const orchestratorRulesClaude = `## Rules
 1. Check harness-workflow before any phase transition
-2. Before delegating a phase, run §archon route '<message>'§ and use its resolved phase; invoke the model classifier (§skills/sdd-router§) when output is §CLASSIFY§; surface ASK to the user
+2. Before delegating a phase, run §archon route '<message>'§ and use its resolved phase; invoke the model classifier (§.claude/skills/sdd-router§) when output is §CLASSIFY§; surface ASK to the user
 3. You MUST delegate each phase by invoking its §archon-<phase>§ subagent via your delegation tool — never execute the phase inline on your own model; do not pass a per-call model parameter (the subagent's frontmatter model is the gate)
 4. Write/update SESSION_STATUS.md at the root on every phase transition
 5. After every phase that produces an editable artifact, run the Human Review Gate
@@ -159,6 +159,8 @@ const orchestratorRulesClaude = `## Rules
 8. On judge fail: re-apply with feedback (max 3 retries; in a Feature Branch Chain the integrated judge on the tracker uses the same cap)
 9. In the single-PR flow, run archive (spec merge, folder move, §archon map§, SESSION_STATUS.md move) as one commit AFTER judge passes and BEFORE opening the PR
 10. Commits carry ONLY the user's authorship — no Co-Authored-By or tool attribution
+
+Skills live under §.claude/skills/§; resolve any §skills/...§ path cited here or inside a skill there.
 `
 
 // orchestratorRulesOpencode is the Rules block for the opencode harness.

@@ -46,7 +46,7 @@ func renderActiveChanges(changes []Change) string {
 	b.WriteString("| Change | Phase | Status |\n")
 	b.WriteString("|--------|-------|--------|\n")
 	for _, c := range active {
-		link := path.Join("changes", c.Name, "proposal.md")
+		link := path.Join("changes", c.Name, entryFile(c))
 		fmt.Fprintf(&b, "| [%s](%s) | %s | %s |\n", c.Name, link, c.Phase, c.Status)
 	}
 	return b.String()
@@ -73,7 +73,7 @@ func renderArchive(changes []Change) string {
 		fmt.Fprintf(&b, "### %s\n", date)
 		for _, c := range group {
 			dirName := fmt.Sprintf("%s-%s", c.Date, c.Name)
-			link := path.Join("changes", "archive", dirName, "proposal.md")
+			link := path.Join("changes", "archive", dirName, entryFile(c))
 			fmt.Fprintf(&b, "- [%s](%s)\n", c.Name, link)
 		}
 	}
@@ -94,6 +94,14 @@ func renderBacklinks(g *Graph) string {
 		fmt.Fprintf(&b, "- [[%s]] ← %s\n", cap, strings.Join(backlinks[cap], ", "))
 	}
 	return b.String()
+}
+
+// entryFile returns the file a change row links to.
+func entryFile(c Change) string {
+	if c.Entry == "" {
+		return "proposal.md"
+	}
+	return c.Entry
 }
 
 func filterChanges(changes []Change, archived bool) []Change {

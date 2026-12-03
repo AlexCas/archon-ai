@@ -139,7 +139,7 @@ func Run(opts Options) (*Result, error) {
 			return nil, fmt.Errorf("write claude hooks: %w", err)
 		}
 		for _, p := range hookPaths {
-			if strings.Contains(p, hookScriptSubdir) {
+			if strings.Contains(filepath.ToSlash(p), hookScriptSubdir) {
 				rollback.CreatedPaths = append(rollback.CreatedPaths, p)
 			}
 		}

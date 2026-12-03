@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -575,6 +576,9 @@ func TestSaveConfig_WritesClaudeHooks(t *testing.T) {
 }
 
 func TestSaveConfig_FailureDoesNotMutateInMemoryConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod cannot make a directory read-only on Windows")
+	}
 	// Use a read-only directory so Save() will fail
 	tmpDir := t.TempDir()
 	cfg := &config.Config{
@@ -615,6 +619,9 @@ func TestSaveConfig_FailureDoesNotMutateInMemoryConfig(t *testing.T) {
 }
 
 func TestSaveConfig_RegenerateFailureKeepsOriginalConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod cannot make a directory read-only on Windows")
+	}
 	tmpDir := t.TempDir()
 	cfg := &config.Config{
 		HomeDir:    tmpDir,

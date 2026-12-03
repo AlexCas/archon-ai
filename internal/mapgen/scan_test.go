@@ -2,6 +2,7 @@ package mapgen
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -133,5 +134,36 @@ func TestScan_EmptyVault(t *testing.T) {
 	}
 	if len(g.Capabilities) != 0 || len(g.Changes) != 0 || len(g.Edges) != 0 {
 		t.Errorf("Scan(empty) = %+v, want all-empty graph", g)
+	}
+}
+
+// The fast and bugfix tracks never write proposal.md; map.md must not link to it.
+func TestScanRender_ChangeWithoutProposalLinksExistingArtifact(t *testing.T) {
+	state := &fstest.MapFile{Data: []byte("phase: archive\nstatus: completed\n")}
+	file := &fstest.MapFile{Data: []byte("text\n")}
+	g, err := Scan(fstest.MapFS{
+		"changes/with-spec/state.yaml":                       state,
+		"changes/with-spec/exploration.md":                   file,
+		"changes/with-spec/specs/calc/spec.md":               file,
+		"changes/only-state/state.yaml":                      state,
+		"changes/archive/2026-01-05-explored/state.yaml":     state,
+		"changes/archive/2026-01-05-explored/exploration.md": file,
+	})
+	if err != nil {
+		t.Fatalf("Scan() error = %v", err)
+	}
+
+	got := Render(g)
+	for _, want := range []string{
+		"(changes/with-spec/specs/calc/spec.md)",
+		"(changes/only-state/state.yaml)",
+		"(changes/archive/2026-01-05-explored/exploration.md)",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Render() missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "proposal.md") {
+		t.Errorf("Render() links a proposal.md that does not exist:\n%s", got)
 	}
 }
