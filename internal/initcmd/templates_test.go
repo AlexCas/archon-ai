@@ -520,7 +520,7 @@ func TestTemplates_LeaderPersona(t *testing.T) {
 
 			// Verify ordering: persona must come before Phase Order
 			personaIdx := strings.Index(content, "## Leader Persona")
-			phaseOrderIdx := strings.Index(content, "## Phase Order")
+			phaseOrderIdx := strings.Index(content, "## SDD Route: Phase Order")
 			if personaIdx == -1 || phaseOrderIdx == -1 {
 				t.Errorf("%s missing persona or phase order section", tt.name)
 			} else if personaIdx >= phaseOrderIdx {
