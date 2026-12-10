@@ -44,6 +44,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
+| [odd-routing](changes/odd-routing/proposal.md) | apply | in_progress |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
@@ -100,12 +101,12 @@ this preamble is authored prose and is preserved across every regeneration. See
 
 ## Backlinks
 - [[archon-map]] ← obsidian-vault-specs
-- [[harness-bugfix-track]] ← proportional-phase-gating, streamline-harness
-- [[harness-fast-track]] ← proportional-phase-gating
+- [[harness-bugfix-track]] ← odd-routing, proportional-phase-gating, streamline-harness
+- [[harness-fast-track]] ← odd-routing, proportional-phase-gating
 - [[harness-init]] ← streamline-harness
 - [[harness-judge]] ← chained-pr-archive, proportional-phase-gating, streamline-harness
-- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, proportional-phase-gating, stacked-pr-archive, streamline-harness
-- [[local-model-router]] ← local-model-router
+- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
+- [[local-model-router]] ← local-model-router, odd-routing
 - [[openspec-convention]] ← obsidian-vault-specs
 - [[sdd-archive]] ← obsidian-vault-specs
 - [[sdd-init]] ← obsidian-vault-specs

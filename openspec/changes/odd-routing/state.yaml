@@ -1,0 +1,37 @@
+phase: apply
+status: in_progress
+size: substantial
+history:
+    - phase: explore
+      status: in_progress
+      ts: "2026-12-10T22:11:43Z"
+    - phase: explore
+      status: completed
+      ts: "2026-12-10T22:14:08Z"
+    - phase: propose
+      status: in_progress
+      ts: "2026-12-10T22:20:14Z"
+    - phase: propose
+      status: completed
+      ts: "2026-12-10T22:21:38Z"
+    - phase: spec
+      status: in_progress
+      ts: "2026-12-10T22:25:30Z"
+    - phase: spec
+      status: completed
+      ts: "2026-12-10T22:27:51Z"
+    - phase: design
+      status: in_progress
+      ts: "2026-12-10T22:33:56Z"
+    - phase: design
+      status: completed
+      ts: "2026-12-10T22:36:57Z"
+    - phase: tasks
+      status: in_progress
+      ts: "2026-12-10T22:53:09Z"
+    - phase: tasks
+      status: completed
+      ts: "2026-12-10T23:32:17Z"
+    - phase: apply
+      status: in_progress
+      ts: "2026-12-10T23:32:17Z"
