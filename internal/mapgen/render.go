@@ -46,8 +46,7 @@ func renderActiveChanges(changes []Change) string {
 	b.WriteString("| Change | Phase | Status |\n")
 	b.WriteString("|--------|-------|--------|\n")
 	for _, c := range active {
-		link := path.Join("changes", c.Name, "proposal.md")
-		fmt.Fprintf(&b, "| [%s](%s) | %s | %s |\n", c.Name, link, c.Phase, c.Status)
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", changeLink(c.Name, path.Join("changes", c.Name), c.Doc), c.Phase, c.Status)
 	}
 	return b.String()
 }
@@ -73,11 +72,19 @@ func renderArchive(changes []Change) string {
 		fmt.Fprintf(&b, "### %s\n", date)
 		for _, c := range group {
 			dirName := fmt.Sprintf("%s-%s", c.Date, c.Name)
-			link := path.Join("changes", "archive", dirName, "proposal.md")
-			fmt.Fprintf(&b, "- [%s](%s)\n", c.Name, link)
+			fmt.Fprintf(&b, "- %s\n", changeLink(c.Name, path.Join("changes", "archive", dirName), c.Doc))
 		}
 	}
 	return b.String()
+}
+
+// changeLink renders a markdown link to the change's document, or the bare
+// name when the change has no document to link.
+func changeLink(name, dir, doc string) string {
+	if doc == "" {
+		return name
+	}
+	return fmt.Sprintf("[%s](%s)", name, path.Join(dir, doc))
 }
 
 func renderBacklinks(g *Graph) string {

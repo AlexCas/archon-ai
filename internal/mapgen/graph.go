@@ -20,6 +20,7 @@ type Change struct {
 	Status   string
 	Archived bool
 	Date     string // YYYY-MM-DD; only set when Archived.
+	Doc      string // "proposal.md", "feature.md", or "" (render unlinked)
 }
 
 // Edge is a [[capability]] reference found in one of a change's markdown
