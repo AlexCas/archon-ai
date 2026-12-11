@@ -1,8 +1,12 @@
 package route
 
 import (
+	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/archon-ai/archon/skills"
 )
 
 // TestActiveChange covers spec §Active-Change Discovery Precedence:
@@ -72,6 +76,16 @@ func TestActiveChange(t *testing.T) {
 			flag: "",
 			want: "none",
 		},
+		{
+			name: "feature-route pointer resolves with a second change folder present",
+			fsys: fstest.MapFS{
+				"SESSION_STATUS.md":                        {Data: []byte("# Session Status\n\n- **Active change**: my-feature\n- **Route**: feature\n- **Feature document**: openspec/changes/my-feature/feature.md\n- **Branch**: feature/my-feature\n- **Next step**: T2\n")},
+				"openspec/changes/my-feature/feature.md":   {Data: []byte("# my-feature\n")},
+				"openspec/changes/other-change/state.yaml": {Data: []byte("phase: spec\nstatus: in_progress\n")},
+			},
+			flag: "",
+			want: "my-feature",
+		},
 	}
 
 	for _, tt := range tests {
@@ -123,5 +137,55 @@ func TestReadState(t *testing.T) {
 				t.Errorf("readState(...) = (%q, %q), want (%q, %q)", phase, status, tt.wantPhase, tt.wantStatus)
 			}
 		})
+	}
+}
+
+// TestSessionStatusContract_PointerParses feeds the example fenced under
+// "## Feature-route pointer" in the shared session-status contract through the
+// real active-change discovery, so the documented pointer cannot drift from
+// what the router can parse.
+func TestSessionStatusContract_PointerParses(t *testing.T) {
+	data, err := fs.ReadFile(skills.FS, "_shared/session-status-contract.md")
+	if err != nil {
+		t.Fatalf("read contract: %v", err)
+	}
+	doc := string(data)
+
+	const heading = "## Feature-route pointer"
+	idx := strings.Index(doc, heading)
+	if idx < 0 {
+		t.Fatalf("heading %q not found in session-status-contract.md", heading)
+	}
+	rest := doc[idx+len(heading):]
+	const fence = "```markdown\n"
+	start := strings.Index(rest, fence)
+	if start < 0 {
+		t.Fatalf("no ```markdown fence after %q", heading)
+	}
+	rest = rest[start+len(fence):]
+	end := strings.Index(rest, "```")
+	if end < 0 {
+		t.Fatal("unterminated ```markdown fence in feature-route pointer example")
+	}
+	example := rest[:end]
+
+	fsys := fstest.MapFS{
+		"SESSION_STATUS.md":                        {Data: []byte(example)},
+		"openspec/changes/my-feature/feature.md":   {Data: []byte("# my-feature\n")},
+		"openspec/changes/other-change/state.yaml": {Data: []byte("phase: spec\nstatus: in_progress\n")},
+	}
+	if got := activeChangeFS(fsys, ""); got != "my-feature" {
+		t.Errorf("activeChangeFS(pointer example) = %q, want %q", got, "my-feature")
+	}
+
+	var docPath string
+	for _, line := range strings.Split(example, "\n") {
+		if _, v, ok := strings.Cut(line, "Feature document"); ok {
+			docPath = strings.Trim(strings.TrimSpace(strings.TrimLeft(v, "*: ")), "`")
+			break
+		}
+	}
+	if !strings.HasPrefix(docPath, "openspec/changes/my-feature/") {
+		t.Errorf("Feature document = %q, want a path under openspec/changes/my-feature/", docPath)
 	}
 }

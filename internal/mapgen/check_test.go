@@ -165,3 +165,31 @@ func hasIssue(issues []Issue, file string, kind IssueKind) bool {
 	}
 	return false
 }
+
+func TestCheck_FeatureOnlyChanges_NoDangling(t *testing.T) {
+	root := t.TempDir()
+	specDir := filepath.Join(root, "openspec", "specs", "alpha")
+	active := filepath.Join(root, "openspec", "changes", "my-feature")
+	archived := filepath.Join(root, "openspec", "changes", "archive", "2026-12-12-done-feature")
+	empty := filepath.Join(root, "openspec", "changes", "empty-change")
+	for _, d := range []string{specDir, active, archived, empty} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatalf("MkdirAll() error = %v", err)
+		}
+	}
+	writeFile(t, filepath.Join(specDir, "spec.md"), "## Purpose\n\nAlpha capability.\n")
+	writeFile(t, filepath.Join(active, "feature.md"), "Implements [[alpha]].\n")
+	writeFile(t, filepath.Join(archived, "feature.md"), "Implements [[alpha]].\n")
+	writeFile(t, filepath.Join(empty, "state.yaml"), "phase: explore\nstatus: in_progress\n")
+
+	if err := Generate(root); err != nil {
+		t.Fatalf("Generate() error = %v", err)
+	}
+	issues, err := Check(root)
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if len(issues) != 0 {
+		t.Errorf("Check() = %+v, want no issues", issues)
+	}
+}

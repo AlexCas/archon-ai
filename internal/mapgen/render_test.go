@@ -3,6 +3,7 @@ package mapgen
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -13,8 +14,8 @@ func fixtureGraph() *Graph {
 			{Name: "beta", Purpose: "Handles the beta capability."},
 		},
 		Changes: []Change{
-			{Name: "my-feature", Phase: "design", Status: "in_progress"},
-			{Name: "old-feature", Archived: true, Date: "2026-01-05"},
+			{Name: "my-feature", Phase: "design", Status: "in_progress", Doc: "proposal.md"},
+			{Name: "old-feature", Archived: true, Date: "2026-01-05", Doc: "proposal.md"},
 		},
 		Edges: []Edge{
 			{FromChange: "my-feature", ToCapability: "alpha"},
@@ -43,5 +44,36 @@ func TestRender_Idempotent(t *testing.T) {
 	g := fixtureGraph()
 	if Render(g) != Render(g) {
 		t.Error("Render(g) is not stable across repeated calls on the same graph")
+	}
+}
+
+func TestRender_ChangeDocLinks(t *testing.T) {
+	g := &Graph{
+		Changes: []Change{
+			{Name: "a-prop", Phase: "design", Status: "in_progress", Doc: "proposal.md"},
+			{Name: "b-feat", Phase: "apply", Status: "in_progress", Doc: "feature.md"},
+			{Name: "empty-change", Phase: "explore", Status: "in_progress", Doc: ""},
+			{Name: "old-feat", Archived: true, Date: "2026-12-12", Doc: "feature.md"},
+			{Name: "old-none", Archived: true, Date: "2026-12-12", Doc: ""},
+		},
+	}
+	got := Render(g)
+
+	for _, want := range []string{
+		"[a-prop](changes/a-prop/proposal.md)",
+		"[b-feat](changes/b-feat/feature.md)",
+		"| empty-change | ",
+		"- [old-feat](changes/archive/2026-12-12-old-feat/feature.md)",
+		"- old-none\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Render() missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "changes/empty-change") {
+		t.Errorf("Render() links the document-less active change:\n%s", got)
+	}
+	if strings.Contains(got, "old-none)") || strings.Contains(got, "[old-none]") {
+		t.Errorf("Render() links the document-less archived change:\n%s", got)
 	}
 }

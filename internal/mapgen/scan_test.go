@@ -135,3 +135,36 @@ func TestScan_EmptyVault(t *testing.T) {
 		t.Errorf("Scan(empty) = %+v, want all-empty graph", g)
 	}
 }
+
+func TestScan_ChangeDoc(t *testing.T) {
+	fsys := fstest.MapFS{
+		"changes/both/proposal.md":                         &fstest.MapFile{Data: []byte("p\n")},
+		"changes/both/feature.md":                          &fstest.MapFile{Data: []byte("f\n")},
+		"changes/feat-only/feature.md":                     &fstest.MapFile{Data: []byte("f\n")},
+		"changes/empty-change/state.yaml":                  &fstest.MapFile{Data: []byte("phase: explore\nstatus: in_progress\n")},
+		"changes/archive/2026-12-12-my-feature/feature.md": &fstest.MapFile{Data: []byte("f\n")},
+	}
+
+	g, err := Scan(fsys)
+	if err != nil {
+		t.Fatalf("Scan() error = %v", err)
+	}
+
+	type key struct {
+		name     string
+		archived bool
+	}
+	got := make(map[key]string)
+	for _, c := range g.Changes {
+		got[key{c.Name, c.Archived}] = c.Doc
+	}
+	want := map[key]string{
+		{"both", false}:         "proposal.md",
+		{"feat-only", false}:    "feature.md",
+		{"empty-change", false}: "",
+		{"my-feature", true}:    "feature.md",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Doc by change = %v, want %v", got, want)
+	}
+}

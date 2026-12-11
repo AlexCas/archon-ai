@@ -75,6 +75,16 @@ Each SDD work unit should map cleanly to a commit or PR with:
 - verification in the same unit,
 - rollback that does not remove unrelated work.
 
+## Feature Route Relationship
+
+On the feature route (no SDD phases, no Review Workload Forecast), each task in `feature.md` is one work-unit commit:
+
+- The commit target is about 400 authored lines, per commit. This is advisory, never a hard cap.
+- A coherent unit is not split just to hit a number; split only when the unit has independent, separately verifiable parts.
+- It is distinct from the 400-line PR review threshold (per PR) and from the 800-line SDD review budget (per PR, SDD preflight only). The feature route has no PR-size cap.
+- Tests and docs ship together with the behavior they cover, never in a later commit.
+- Record the commit SHA as the task's evidence in `feature.md`.
+
 ## Commands
 
 ```bash
