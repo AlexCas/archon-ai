@@ -100,9 +100,10 @@ enable Playwright for a `not-web` project.
 
 ### Step 3c: Classify Change Size
 
-Decide how big and well-understood this change is, because that drives whether the
-orchestrator suggests the sized `fast` track ([[harness-fast-track]]) at the preflight
-deviation question. Look for signals:
+Decide how big and well-understood this change is, because that drives how the
+orchestrator routes it (Request Routing: small work inline, large work on the SDD
+route). The size is only recorded; `fast` ([[harness-fast-track]]) is never suggested.
+Look for signals:
 
 - Scope touches a single file/module with a well-understood, mechanical fix or
   small addition, no new capability, no cross-cutting concern.
@@ -113,9 +114,9 @@ deviation question. Look for signals:
 
 Report one of: `small`, `substantial`, or `unknown`.
 
-- `small` → the change is scoped, mechanical, and low-risk. This MAY lead the
-  orchestrator to suggest `track: fast` via the existing preflight deviation-question
-  pattern (one scoped question) — never auto-selected silently.
+- `small` → the change is scoped, mechanical, and low-risk. Per Request Routing,
+  small work is handled inline; `track: fast` is used only when the user explicitly
+  requests it — it is never suggested or auto-selected.
 - `substantial` → the change has real scope, risk, or design ambiguity. The track
   stays `full`; no `fast` suggestion is made.
 - If the size cannot be determined confidently (e.g. too early, insufficient
@@ -131,12 +132,10 @@ now rejects a second call on an already-completed phase, so a separate size-only
 or track-only follow-up call is not just redundant, it is a hard error. The
 orchestrator makes that single call as follows:
 
-- `size: substantial` or `unknown`, or `size: small` without a confirmed `fast`
-  suggestion: `archon workflow complete --change {name} --size {small|substantial|unknown}`.
-- `size: small` AND the user confirmed the `fast` suggestion at the preflight
-  deviation question (see [[harness-fast-track]] "Suggestion-only entry via sizing
-  classification"): `archon workflow complete --change {name} --size small --track
-  fast` — `--size` and `--track` together, in the SAME call, not two calls.
+- Default: `archon workflow complete --change {name} --size {small|substantial|unknown}`.
+- Only when the user explicitly requested `track: fast` for a `size: small` change
+  (see [[harness-fast-track]]): `archon workflow complete --change {name} --size small
+  --track fast` — `--size` and `--track` together, in the SAME call, not two calls.
 
 ### Step 4: Analyze Options
 

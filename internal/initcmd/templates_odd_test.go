@@ -167,3 +167,47 @@ func TestSDDGatesScoped(t *testing.T) {
 		})
 	}
 }
+
+// Archive-ordering lines (Q7), verbatim from master's CLAUDE.md.
+const (
+	archiveSinglePRLine = "In the single-PR flow the archive commit is staged BEFORE the PR is opened, so archive history travels inside the change's PR."
+
+	archiveChainParagraph = "In the Feature Branch Chain flow the archive commit is staged on the tracker branch\n" +
+		"after the integrated judge passes and before the tracker merges to `main` (Full\n" +
+		"rule: `openspec/specs/harness-workflow/spec.md` \"Terminal Phase Ordering (Feature\n" +
+		"Branch Chain)\" and the `chained-pr` skill). When archive-before-PR is in effect,\n" +
+		"pure Stacked-to-Main is unsupported: the orchestrator converges to Feature Branch\n" +
+		"Chain at `sdd-tasks` strategy selection (full rule:\n" +
+		"`openspec/specs/harness-workflow/spec.md` \"Stacked-to-Main Archive Convergence\" and\n" +
+		"the `chained-pr` skill)."
+
+	archiveSessionStatusBullet = "- During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
+)
+
+// TestArchiveOrderingLines asserts the archive-ordering prose in both harnesses.
+func TestArchiveOrderingLines(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"SinglePR", archiveSinglePRLine},
+		{"FeatureBranchChain_StackedConvergence", archiveChainParagraph},
+		{"SessionStatusArchiveBullet", archiveSessionStatusBullet},
+	}
+	for _, h := range oddHarnesses {
+		out := oddRender(t, h)
+		for _, c := range cases {
+			t.Run(h.name+"/"+c.name, func(t *testing.T) {
+				if !strings.Contains(out, c.want) {
+					t.Errorf("%s missing archive-ordering text:\n%s", h.name, c.want)
+				}
+			})
+		}
+		// Phase Order placement: lines follow the phase list, precede Preflight.
+		phase := strings.Index(out, "## SDD Route: Phase Order")
+		pre := strings.Index(out, "## SDD Session Preflight (SDD route)")
+		for _, c := range cases[:2] {
+			i := strings.Index(out, c.want)
+			if i < phase || i > pre {
+				t.Errorf("%s: %s not between Phase Order and Preflight", h.name, c.name)
+			}
+		}
+	}
+}

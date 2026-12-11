@@ -50,7 +50,7 @@ Chain strategy: feature-branch-chain
 - `docs(sdd-explore): align fast track guidance with ODD routing (1b)` — `skills/sdd-explore/SKILL.md` line 117: clarify small changes are classified by explore but `track: fast` only on explicit user request; default is inline or standard SDD route.
 
 **Tracker commits** (base: `feature/odd-routing`, after slices 1a and 1b merged):
-- `chore(archon): re-render CLAUDE.md and AGENTS.md with archive-ordering lines` — Disposable Go render helper (see Phase 4.4): write a temporary `cmd/rerender/main.go` that invokes `RenderClaudeMD()` and `RenderAgentsMD()` with current templates.go trailing values, writes both files, then delete the helper. Generated files, excluded from review budget. Verification: `git diff CLAUDE.md AGENTS.md` shows only Q7 archive-ordering lines added to the archive section (single-PR and Feature Branch Chain paragraphs).
+- `chore(archon): re-render CLAUDE.md and AGENTS.md with archive-ordering lines` — Disposable Go render helper (see Phase 4.4): write a temporary `cmd/rerender/main.go` that invokes `RenderClaudeMD()` and `RenderAgentsMD()` with current templates.go trailing values, writes both files, then delete the helper. Generated files, excluded from review budget. Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines (single-PR and Feature Branch Chain paragraphs).
 - `chore(archive): archive odd-routing (slice 1)` — merge spec files from `openspec/changes/odd-routing/specs/` into `openspec/specs/odd-routing/`; move `SESSION_STATUS.md`; update `openspec/map.md`. Final tracker PR merges to main.
 
 ---
@@ -72,7 +72,7 @@ Chain strategy: feature-branch-chain
   - [x] Edit `TestTemplates_FiveRules` (lines 190–252): Update `sharedRules` slice (lines 193–203) to remove the old Rule 2 about mandatory archon route; rewrite as: "1. Run Request Routing first" (new); "2. Check harness-workflow before phase transition; archon route is optional" (modified); preserve Rules 3–10. Verify exactly 10 rules, no Rule 11.
   - [x] Edit `TestTemplates_LeaderPersona` (lines 537–603): Only the "## Phase Order" pin renamed to "## SDD Route: Phase Order"; no other changes to this test — Leader Persona section is unchanged.
   - [x] Delete test `TestTemplates_ArchonRouteInstructionPrecedesDelegateRule` (lines 256–298): It is replaced by `TestNoMandatoryArchonRoute` in Phase 1.1.4.
-  - [ ] Verification: `go test ./internal/initcmd/templates_test.go` → existing tests compile and report any pin breakage
+  - [x] Verification: `go test ./internal/initcmd` → existing tests compile and pass (verified green)
 
 ---
 
@@ -125,30 +125,30 @@ Chain strategy: feature-branch-chain
 
 ## Phase 4: Archive Lines & Secondary Updates (Slice 1b, Test-First)
 
-- [ ] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
-  - [ ] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
+- [x] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
+  - [x] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
     - "In the single-PR flow the archive commit is staged BEFORE the PR is opened, so archive history travels inside the change's PR."
     - "In the Feature Branch Chain flow the archive commit is staged on the tracker branch after the integrated judge passes and before the tracker merges to `main` (Full rule: `openspec/specs/harness-workflow/spec.md` "Terminal Phase Ordering (Feature Branch Chain)" and the `chained-pr` skill). When archive-before-PR is in effect, pure Stacked-to-Main is unsupported: the orchestrator converges to Feature Branch Chain at `sdd-tasks` strategy selection (full rule: `openspec/specs/harness-workflow/spec.md` "Stacked-to-Main Archive Convergence" and the `chained-pr` skill)."
-  - [ ] Verify rendered AGENTS.md contains both phrases
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
+  - [x] Verify rendered AGENTS.md contains both phrases
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
 
-- [ ] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
-  - [ ] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
-  - [ ] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
-  - [ ] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
-  - [ ] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
+- [x] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
+  - [x] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
+  - [x] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
+  - [x] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
+  - [x] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
 
-- [ ] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
-  - [ ] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
-  - [ ] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
-  - [ ] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
-  - [ ] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
+- [x] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
+  - [x] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
+  - [x] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
+  - [x] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
+  - [x] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
 
-- [ ] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
-  - [ ] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
-  - [ ] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
-  - [ ] Verification: Review diff; line 117 now reflects post-ODD behavior
+- [x] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
+  - [x] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
+  - [x] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
+  - [x] Verification: Review diff; line 117 now reflects post-ODD behavior
 
 ---
 
@@ -160,7 +160,7 @@ Chain strategy: feature-branch-chain
   - [ ] Writes output directly to `CLAUDE.md` and `AGENTS.md` at repo root
   - [ ] After rendering, delete the helper: `rm cmd/rerender/main.go` and `rm -rf cmd/rerender/`
   - [ ] Verification: `git status` shows only CLAUDE.md and AGENTS.md modified (no cmd/rerender/ present in final commit)
-  - [ ] Verification: `git diff CLAUDE.md AGENTS.md` shows only the Q7 archive-ordering lines in the archive section; no other substantive changes
+  - [ ] Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines; no unrelated changes
 
 ---
 
@@ -179,21 +179,21 @@ Chain strategy: feature-branch-chain
 
 | Spec File | Scenario | Test Name / Manual Walk-through | Type |
 |-----------|----------|----------------------------------|------|
-| odd-routing.feature | Read-only request never writes | TestODDFrontDoor_Authorization_ReadOnly | Test |
-| odd-routing.feature | Change request is authorized | TestODDFrontDoor_Authorization_ChangeAllowed | Test |
-| odd-routing.feature | Destructive action requires a decision | TestODDFrontDoor_Decision_Destructive | Test |
-| odd-routing.feature | Routine step is not asked | TestODDFrontDoor_Decision_Routine | Test |
-| odd-routing.feature | File count does not decide size | TestODDFrontDoor_Classification_NotByFileCount | Test |
-| odd-routing.feature | High-risk work is never classified small | TestODDFrontDoor_Classification_HighRisk | Test |
-| odd-routing.feature | Small work runs inline | TestODDFrontDoor_Route_SmallInline | Test |
-| odd-routing.feature | Large work takes the SDD route | TestODDFrontDoor_Route_LargeSDD | Test |
-| odd-routing.feature | Delegation states its reason | TestODDFrontDoor_Delegation_Named | Test |
-| odd-routing.feature | Unnamed delegation stays inline | TestODDFrontDoor_Delegation_Unnamed | Test |
-| odd-routing.feature | Chat translates public states | TestODDFrontDoor_States_Translation | Test |
-| odd-routing.feature | Unknown state label is not emitted | TestODDFrontDoor_States_Exact | Test |
-| odd-routing.feature | Both harnesses render the ODD front door | TestODDFrontDoor_HarnessRendering | Test |
-| odd-routing.feature | Archive-ordering lines survive init | TestArchiveOrderingLines | Test |
-| local-model-router.feature | Rendered leader prompt does not mandate archon route | TestNoMandatoryArchonRoute | Test |
+| odd-routing.feature | Read-only request never writes | TestODDFrontDoor/<harness>/Authorization_ReadOnly | Test |
+| odd-routing.feature | Change request is authorized | TestODDFrontDoor/<harness>/Authorization_ChangeAllowed | Test |
+| odd-routing.feature | Destructive action requires a decision | TestODDFrontDoor/<harness>/Decision_Destructive | Test |
+| odd-routing.feature | Routine step is not asked | TestODDFrontDoor/<harness>/Decision_Routine | Test |
+| odd-routing.feature | File count does not decide size | TestODDFrontDoor/<harness>/Classification_NotByFileCount | Test |
+| odd-routing.feature | High-risk work is never classified small | TestODDFrontDoor/<harness>/Classification_HighRisk | Test |
+| odd-routing.feature | Small work runs inline | TestODDFrontDoor/<harness>/Route_SmallInline | Test |
+| odd-routing.feature | Large work takes the SDD route | TestODDFrontDoor/<harness>/Route_LargeSDD | Test |
+| odd-routing.feature | Delegation states its reason | TestODDFrontDoor/<harness>/Delegation_Named | Test |
+| odd-routing.feature | Unnamed delegation stays inline | TestODDFrontDoor/<harness>/Delegation_Unnamed | Test |
+| odd-routing.feature | Chat translates public states | TestODDFrontDoor/<harness>/States_Translation | Test |
+| odd-routing.feature | Unknown state label is not emitted | TestPublicStatesExact | Test |
+| odd-routing.feature | Both harnesses render the ODD front door | TestODDFrontDoor/<harness>/HarnessRendering | Test |
+| odd-routing.feature | Archive-ordering lines survive init | TestArchiveOrderingLines/<harness>/{SinglePR,FeatureBranchChain_StackedConvergence,SessionStatusArchiveBullet} | Test |
+| local-model-router.feature | Rendered leader prompt does not mandate archon route | TestNoMandatoryArchonRoute/<harness> | Test |
 | harness-workflow.feature | (via spec) | Manual walk-through in verify phase | Behavioral |
 | harness-fast-track.feature | (via spec) | Manual walk-through in verify phase | Behavioral |
 | harness-bugfix-track.feature | (via spec) | Manual walk-through in verify phase | Behavioral |

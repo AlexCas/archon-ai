@@ -66,6 +66,17 @@ Applies to large work, and to any change that already has a §state.yaml§.
 
 explore → propose → spec → design → tasks → apply → verify → judge → archive
 
+In the single-PR flow the archive commit is staged BEFORE the PR is opened, so archive history travels inside the change's PR.
+
+In the Feature Branch Chain flow the archive commit is staged on the tracker branch
+after the integrated judge passes and before the tracker merges to §main§ (Full
+rule: §openspec/specs/harness-workflow/spec.md§ "Terminal Phase Ordering (Feature
+Branch Chain)" and the §chained-pr§ skill). When archive-before-PR is in effect,
+pure Stacked-to-Main is unsupported: the orchestrator converges to Feature Branch
+Chain at §sdd-tasks§ strategy selection (full rule:
+§openspec/specs/harness-workflow/spec.md§ "Stacked-to-Main Archive Convergence" and
+the §chained-pr§ skill).
+
 ## SDD Session Preflight (SDD route)
 
 Applies on the SDD route only. Inline (small) work never triggers the preflight.
@@ -146,7 +157,7 @@ Rules:
 - One file per session, kept at the repo ROOT while the session is active.
 - Update it at the START and END of each phase (explore → propose → spec → design → tasks → apply → verify → judge → archive), recording: active change name, current phase + status, preflight choices, completed phases with timestamps, key artifacts/paths, open questions, and the next recommended step.
 - If the agent is closed unexpectedly, §SESSION_STATUS.md§ stays at the root. On the next session, READ it FIRST to restore context before doing anything else.
-- During §archive§, MOVE §SESSION_STATUS.md§ into the archived change folder alongside the feature artifacts, then remove it from the root.
+- During §archive§, MOVE §SESSION_STATUS.md§ into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to §main§ (Feature Branch Chain flow), then remove it from the root.
 - Follow the §session-status-contract§ shared module for the exact format.
 
 ## Commit Attribution (HARD RULE)
