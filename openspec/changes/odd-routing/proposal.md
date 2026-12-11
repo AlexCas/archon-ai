@@ -17,7 +17,7 @@ The generated leader prompt forces every request through 9 delegated SDD phases,
 
 ### Out of Scope
 - `feature.md` contract at `openspec/changes/{name}/feature.md` (slice 2), role agents (3), RDD (4), migration (5), SDD retirement (6).
-- `internal/route`, `internal/workflow`, `skills/sdd-*`, judge, hooks, TUI.
+- `internal/route`, `internal/workflow`, other `skills/sdd-*` skills (only `sdd-explore` Step 3c and the `harness-workflow` fast-entry wording are in scope), judge, hooks, TUI.
 - Follow-ups: stale change folders (Q8); `archon init` leaving `harness_version: v0.13.0-dirty` with a v0.14.0 binary.
 
 ## Capabilities

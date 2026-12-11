@@ -48,6 +48,7 @@ Rules preamble: "Rules 2–9 apply on the SDD route." 1 Run Request Routing firs
 | `internal/initcmd/templates.go` | Modify | 1a, 1b |
 | `openspec/specs/local-model-router/local-model-router.feature` | Delete stale "Leader wiring" banner + scenario (~L343-353); archive merges delta scenario | 1a |
 | `skills/concise-output/SKILL.md` | Scope gate items to SDD route; preserve `Needs your decision`; drop stale "A–E" | 1b |
+| `skills/sdd-explore/SKILL.md` | Step 3c: stop suggesting `fast` (explicit-request rule) | 1b |
 | `skills/harness-workflow/SKILL.md` | Align `fast` entry with explicit-user-request rule (drop sizing-suggestion/deviation-question wording) | tracker (judge retry 2) |
 | `CLAUDE.md`, `AGENTS.md` | Re-render (generated) | tracker, last |
 
@@ -81,10 +82,10 @@ No migration. Existing projects re-run `archon init`.
 ## Risks
 
 - Re-render changes this repo's leader mid-chain; mitigated by the in-flight rule and last placement.
-- `skills/sdd-explore/SKILL.md:117` still suggests `fast` (`skills/sdd-*` out of scope).
+- ~~`skills/sdd-explore/SKILL.md:117` still suggests `fast`~~ Resolved: fixed in 1b (939f738, 0ae6da2, 038cf35).
 - `AGENTS.md` trailer is stale (advisory Phase Models); re-render changes it.
 
 ## Open Questions
 
-- [ ] SDD artifacts (~1,100 lines) exceed 800 alone: commit on tracker, outside slice budgets?
-- [ ] Fix `sdd-explore` line 117 in 1b or defer?
+- [x] SDD artifacts (~1,100 lines) exceed 800 alone: resolved: committed on the tracker, outside slice budgets.
+- [x] Fix `sdd-explore` line 117 in 1b or defer? Resolved: fixed in 1b (939f738, 0ae6da2, 038cf35).

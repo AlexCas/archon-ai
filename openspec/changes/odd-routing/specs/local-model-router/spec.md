@@ -19,8 +19,8 @@ request.)
 `templates_test.go` assertions that pin the rule text and its ordering before the
 delegation rule. The main `local-model-router.feature` scenario "archon init generates
 CLAUDE.md with archon route instruction" becomes stale; it is superseded by this delta's
-removal-check scenario (its cleanup is an open question because `.feature` files stay
-put outside the spec phase). `archon route`
+removal-check scenario (the stale-scenario cleanup was done in slice 1a, 637aee2,
+29 -> 28 scenarios). `archon route`
 remains available as an optional helper until the retirement slice.)
 
 Removal check (see `.feature`): "Rendered leader prompt does not mandate archon route".
