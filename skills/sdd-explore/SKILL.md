@@ -100,9 +100,11 @@ enable Playwright for a `not-web` project.
 
 ### Step 3c: Classify Change Size
 
-Decide how big and well-understood this change is, because that drives how the
-orchestrator routes it (Request Routing: small work inline, large work on the SDD
-route). The size is only recorded; `fast` ([[harness-fast-track]]) is never suggested.
+Decide how big and well-understood this change is. The size is recorded in
+`state.yaml` and informs SDD-route decisions such as the judge risk tier
+(`skills/harness-judge/SKILL.md` Step 0a: `full` + `small` is skip-eligible). It does
+not decide inline vs SDD routing, which happens before any phase runs. `fast`
+([[harness-fast-track]]) is never suggested.
 Look for signals:
 
 - Scope touches a single file/module with a well-understood, mechanical fix or
