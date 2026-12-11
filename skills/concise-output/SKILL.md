@@ -34,8 +34,8 @@ It does NOT apply to:
 The following MUST NEVER be trimmed, shortened, or paraphrased. Each item must
 appear complete and verbatim when shown to the user:
 
-1. The Human Review Gate question, quoted verbatim: `¿Quieres ajustar algo en esta fase antes de continuar?`
-2. Decision tables shown to the user (e.g., preflight A–E option groups).
+1. The Human Review Gate question (SDD route only), quoted verbatim: `¿Quieres ajustar algo en esta fase antes de continuar?`
+2. Decision tables shown to the user (e.g., the preflight deviation options on the SDD route).
 3. Risks and open-question lists from any SDD phase.
 4. Substantive content of SDD artifacts shown to the user (proposal, spec, design, tasks).
 
@@ -45,11 +45,15 @@ On any conflict between conciseness and the items below, these win:
 
 - Leader Persona language rule (reply in the user's language; neutral/professional Spanish).
 - Leader Persona warm and direct tone.
-- Human Review Gate SHOW+ASK contract (pause, show results, ask before proceeding).
-- Vague Request Guard (stop and ask clarifying questions on underspecified requests).
+- Human Review Gate SHOW+ASK contract (SDD route only; pause, show results, ask before proceeding).
+- Vague Request Guard (SDD route; stop and ask clarifying questions on underspecified requests).
 - Commit Attribution rule (no co-author or tool attribution in commits).
 
 ## Decision Gate
+
+The gate question and SHOW+ASK contract apply on the SDD route only. Inline work
+uses the public state `Needs your decision` for genuine decisions and never appends
+the SDD gate question.
 
 **When in doubt, keep it.** If you are unsure whether a passage is trimmable
 narration or load-bearing content, include it. Conciseness never overrides a gate
