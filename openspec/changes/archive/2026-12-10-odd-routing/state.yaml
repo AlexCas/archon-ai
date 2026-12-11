@@ -1,4 +1,4 @@
-phase: verify
+phase: archive
 status: completed
 size: substantial
 history:
@@ -44,3 +44,15 @@ history:
     - phase: verify
       status: completed
       ts: "2026-12-11T03:45:33Z"
+    - phase: judge
+      status: in_progress
+      ts: "2026-12-11T03:57:40Z"
+    - phase: judge
+      status: completed
+      ts: "2026-12-11T04:35:29Z"
+    - phase: archive
+      status: in_progress
+      ts: "2026-12-11T04:36:39Z"
+    - phase: archive
+      status: completed
+      ts: "2026-12-11T04:41:25Z"

@@ -100,3 +100,37 @@ Tracker re-render of repo-root CLAUDE.md/AGENTS.md (tasks Phase 5) is pending. I
 
 ## Verdict: PASS WITH WARNINGS
 All build, vet and test commands are green, RED/GREEN ordering is proven per slice, 14/14 odd-routing scenarios plus the router scenario are test-covered, and the behavioral scenarios are walked against the rendered prompts. Only documentation-level warnings remain (W1 is the one worth fixing).
+
+## Re-verify after judge retry 1
+
+Scope: commits 7cd2101 (RED) and 4e61f40 (GREEN) on `feature/odd-routing`.
+
+- **Build/vet/test**: `go build ./...`, `go vet ./...` and `go test -count=1 ./...` are all green (15 packages ok, no failures, uncached).
+- **RED**: in a temporary worktree at 7cd2101 (removed afterwards, `git worktree list` is clean), `TestRule3IsSDDOnly` FAILS for CLAUDE.md and AGENTS.md. The message is `rule 3 prescribes non-SDD behavior ... Outside the SDD route, delegate only for a named reason`.
+- **GREEN**: at HEAD (4e61f40) `TestRule3IsSDDOnly` passes for both harnesses.
+- **Diff of 4e61f40**: only removes the "Outside the SDD route, delegate only for a named reason (see Request Routing)" clause from Rule 3 in `orchestratorRulesClaude` and `orchestratorRulesOpencode`, and aligns design.md:32. No other behavior change.
+- **Preamble consistency**: "Rule 1 applies to every request; rules 2-9 apply on the SDD route; rule 10 always applies" is now consistent. Rule 3 is SDD-only in both rendered harnesses, and no rule in 2-9 prescribes non-SDD behavior.
+- **Named-reason delegation**: Request Routing step 6 ("Delegate only for a named reason. State the reason in the handoff. When no named reason applies, do NOT delegate. When in doubt, stay inline.") is intact. The test also asserts it is present. The spec scenarios "Delegation states its reason" and "Unnamed delegation stays inline" remain satisfied.
+- **Parity**: the diff of the two Rules constants shows only the Rule 3 model-gate clause differing (frontmatter vs opencode.json). This is unchanged.
+- **Authorship**: both commits are authored by Alejandro Castañeda. There is no Co-Authored-By, "Generated with" or tool attribution.
+- **Carry-over warnings**: W1 (sdd-explore SKILL.md lines 104 and 134-137), W2 (tasks.md bookkeeping / Phase 5 re-render) and W3/W4 remain as in the previous report. No new issues.
+
+**Verdict (re-verify): PASS WITH WARNINGS** (no CRITICAL; the carry-over warnings are documentation-level only).
+
+## Re-verify after judge retry 2
+
+Scope: commits 038cf35 (skills: harness-workflow fast-entry line, sdd-explore Step 3c intro) and 9a2ed7c (design.md File Changes + tasks.md 4.5) on `feature/odd-routing`.
+
+- **Build/vet/test**: `go build ./...`, `go vet ./...` and `go test ./...` are green (15 packages ok, no failures).
+- **harness-workflow (038cf35)**: line 28-29 now reads "Entered only when the user explicitly requests it, never suggested or auto-selected". This matches Request Routing step 5 in the rendered leader prompt (`internal/initcmd/templates.go`: "Use `track: fast` only on explicit user request"), the delta spec "Fast Track Selection in Terminal Ordering" (harness-workflow) and the harness-fast-track delta "Suggestion-only entry via sizing classification" (MUST NOT suggest, MUST NOT auto-select, explicit request only). The mechanics sentence "Mechanically, the ONLY way to switch an existing change onto `fast` is `archon workflow complete --change {name} --size small --track fast`" and everything after it is unchanged in the diff (only a line re-wrap).
+- **sdd-explore Step 3c (038cf35)**: states size is recorded in `state.yaml`, informs SDD-route decisions such as the judge risk tier, and does not decide inline vs SDD. The risk-tier claim is accurate: `skills/harness-judge/SKILL.md` Step 0a says full + small is skip-eligible, full + substantial/unknown requires judge. The rest of Step 3c (lines 117-126, 138-140) already says fast only on explicit user request and never suggested; consistent.
+- **Residual wording**: `grep -rniE "sizing suggestion|deviation question" skills/` returns nothing. The remaining "suggest" mentions of fast (sdd-explore 107, 123, 126) are all negations ("never suggested", "no fast suggestion is made"). No other skill ties fast to a suggestion.
+- **Bookkeeping (9a2ed7c)**: design.md File Changes lists the harness-workflow skill; tasks.md 4.5 is checked, with the grep verification above reproduced.
+- **Authorship**: both commits are authored and committed by Alejandro Castañeda. No Co-Authored-By, "Generated with" or tool attribution in subject or body.
+- **Status of earlier warnings (checked against current files)**:
+  - W1: FIXED (0ae6da2). Stale preflight deviation prose is gone from sdd-explore; lines 134-140 now say "Only when the user explicitly requested `track: fast`". Not carried forward.
+  - W2: FIXED (d73689f) for tasks bookkeeping. Task 1.2 verification is checked and the Phase 5 re-render description (tasks.md line 53) now says the diff shows all ODD prose plus the Q7 lines. The only open item is the intentional pending tracker re-render check (tasks.md line 117, `[ ]`), which is known and belongs to Phase 5, not a defect.
+  - W3: FIXED for the traceability table (d73689f/report table now uses `TestODDFrontDoor/Authorization_ReadOnly` form; the harness-level path segment is omitted but mapping is unambiguous). The W3 text itself remains in this file as history only.
+- **New issues**: none.
+
+**Verdict (re-verify): PASS** (no CRITICAL, no WARNING; only the known pending Phase 5 tracker re-render remains as a planned task).
