@@ -158,13 +158,13 @@ Chain strategy: feature-branch-chain
 
 ## Phase 5: Tracker Re-Render (Disposable Go Helper)
 
-- [ ] 5.1 Create a temporary Go render helper that regenerates both CLAUDE.md and AGENTS.md:
-  - [ ] Create `cmd/rerender/main.go` (temporary file, will be deleted after)
-  - [ ] This helper reads current `templates.go` trailer values and invokes `RenderClaudeMD()` and `RenderAgentsMD()` from `internal/initcmd`
-  - [ ] Writes output directly to `CLAUDE.md` and `AGENTS.md` at repo root
-  - [ ] After rendering, delete the helper: `rm cmd/rerender/main.go` and `rm -rf cmd/rerender/`
-  - [ ] Verification: `git status` shows only CLAUDE.md and AGENTS.md modified (no cmd/rerender/ present in final commit)
-  - [ ] Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines; no unrelated changes
+- [x] 5.1 Create a temporary Go render helper that regenerates both CLAUDE.md and AGENTS.md:
+  - [x] Create `cmd/rerender/main.go` (temporary file, will be deleted after)
+  - [x] This helper reads current `templates.go` trailer values and invokes `RenderClaudeMD()` and `RenderAgentsMD()` from `internal/initcmd`
+  - [x] Writes output directly to `CLAUDE.md` and `AGENTS.md` at repo root
+  - [x] After rendering, delete the helper: `rm cmd/rerender/main.go` and `rm -rf cmd/rerender/`
+  - [x] Verification: `git status` shows only CLAUDE.md and AGENTS.md modified (no cmd/rerender/ present in final commit)
+  - [x] Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines; no unrelated changes
 
 ---
 
