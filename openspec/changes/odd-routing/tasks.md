@@ -149,6 +149,10 @@ Chain strategy: feature-branch-chain
   - [x] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
   - [x] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
   - [x] Verification: Review diff; line 117 now reflects post-ODD behavior
+- [x] 4.5 Align `skills/harness-workflow/SKILL.md` and `skills/sdd-explore/SKILL.md` Step 3c with the explicit-request rule (judge retry 2):
+  - [x] `harness-workflow`: `fast` entered only when the user explicitly requests it, never suggested or auto-selected
+  - [x] `sdd-explore` Step 3c: size recorded in `state.yaml` (informs judge risk tier), does not decide inline vs SDD routing
+  - [x] Verification: `grep -rniE "sizing suggestion|deviation question" skills/` returns no match
 
 ---
 

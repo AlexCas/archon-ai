@@ -48,6 +48,7 @@ Rules preamble: "Rules 2–9 apply on the SDD route." 1 Run Request Routing firs
 | `internal/initcmd/templates.go` | Modify | 1a, 1b |
 | `openspec/specs/local-model-router/local-model-router.feature` | Delete stale "Leader wiring" banner + scenario (~L343-353); archive merges delta scenario | 1a |
 | `skills/concise-output/SKILL.md` | Scope gate items to SDD route; preserve `Needs your decision`; drop stale "A–E" | 1b |
+| `skills/harness-workflow/SKILL.md` | Align `fast` entry with explicit-user-request rule (drop sizing-suggestion/deviation-question wording) | tracker (judge retry 2) |
 | `CLAUDE.md`, `AGENTS.md` | Re-render (generated) | tracker, last |
 
 ## Testing Strategy (red commit precedes prose)
