@@ -1,5 +1,5 @@
-phase: apply
-status: in_progress
+phase: verify
+status: completed
 size: substantial
 history:
     - phase: explore
@@ -35,3 +35,12 @@ history:
     - phase: apply
       status: in_progress
       ts: "2026-12-10T23:32:17Z"
+    - phase: apply
+      status: completed
+      ts: "2026-12-11T03:43:11Z"
+    - phase: verify
+      status: in_progress
+      ts: "2026-12-11T03:43:11Z"
+    - phase: verify
+      status: completed
+      ts: "2026-12-11T03:45:33Z"
