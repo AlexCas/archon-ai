@@ -1,8 +1,8 @@
 # Session Status Contract
 
 Shared module. Defines `SESSION_STATUS.md`: a single, human-readable, per-session
-snapshot that lets any agent resume an SDD session without losing context — even
-if the previous agent was closed mid-phase.
+snapshot that lets any agent resume an SDD or feature-route session without
+losing context — even if the previous agent was closed mid-phase.
 
 ## Why this exists
 
@@ -34,6 +34,10 @@ hand-written prose.
   the **tracker branch** before the tracker PR merges to `main` in the Feature
   Branch Chain flow — then delete it from the root. It stays root-resident through
   the integrated judge in the chain flow.
+- **Feature-route close**: the closing commit moves `SESSION_STATUS.md` into
+  `openspec/changes/archive/YYYY-MM-DD-{name}/` only when its `Active change`
+  matches the change being closed; a pointer naming another change stays at the
+  root.
 - **One file per session**: if a new change starts in the same session, the file
   is updated to reflect the active change. The header always names the current
   change.
@@ -80,6 +84,34 @@ Write Markdown with this exact top-level structure:
 
 ## Resume Hint
 <One or two sentences: what the next agent should do first to continue.>
+```
+
+## Feature-route pointer
+
+On the feature route there is no `state.yaml` and no phase history, so
+`SESSION_STATUS.md` is a thin pointer to the feature document instead of the
+SDD format above. It carries only:
+
+- `Active change` — the change name, with the label verbatim so the route
+  resolver can still parse it.
+- `Route` — `feature`.
+- `Feature document` — `openspec/changes/{active-change}/feature.md`. The path
+  MUST stay inside `openspec/changes/{active-change}/`; never point it at a
+  document outside that folder.
+- `Branch` — the working branch.
+- `Next step` — the next unfinished task id from the feature document.
+
+No task list and no phase history: the feature document is the single source of
+truth for tasks and progress, and the pointer never duplicates it.
+
+```markdown
+# Session Status
+
+- **Active change**: my-feature
+- **Route**: feature
+- **Feature document**: openspec/changes/my-feature/feature.md
+- **Branch**: feature/my-feature
+- **Next step**: T2
 ```
 
 ## Rules
