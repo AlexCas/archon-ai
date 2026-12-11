@@ -211,3 +211,30 @@ func TestArchiveOrderingLines(t *testing.T) {
 		}
 	}
 }
+
+// TestRule3IsSDDOnly asserts no rule in 2-9 prescribes non-SDD behavior:
+// named-reason delegation lives in Request Routing step 6 only.
+func TestRule3IsSDDOnly(t *testing.T) {
+	for _, h := range oddHarnesses {
+		t.Run(h.name, func(t *testing.T) {
+			content := oddRender(t, h)
+			idx := strings.Index(content, "## Rules")
+			if idx < 0 {
+				t.Fatalf("missing ## Rules")
+			}
+			rules := content[idx:]
+			start := strings.Index(rules, "\n3. ")
+			end := strings.Index(rules, "\n4. ")
+			if start < 0 || end < start {
+				t.Fatalf("rule 3 not found")
+			}
+			if rule3 := rules[start:end]; strings.Contains(rule3, "Outside the SDD route") {
+				t.Errorf("rule 3 prescribes non-SDD behavior: %q", rule3)
+			}
+			routing := content[:idx]
+			if !strings.Contains(routing, "6. **Delegate only for a named reason.**") {
+				t.Error("Request Routing step 6 named-reason rule missing")
+			}
+		})
+	}
+}
