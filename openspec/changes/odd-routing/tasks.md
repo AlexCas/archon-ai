@@ -125,30 +125,30 @@ Chain strategy: feature-branch-chain
 
 ## Phase 4: Archive Lines & Secondary Updates (Slice 1b, Test-First)
 
-- [ ] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
-  - [ ] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
+- [x] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
+  - [x] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
     - "In the single-PR flow the archive commit is staged BEFORE the PR is opened, so archive history travels inside the change's PR."
     - "In the Feature Branch Chain flow the archive commit is staged on the tracker branch after the integrated judge passes and before the tracker merges to `main` (Full rule: `openspec/specs/harness-workflow/spec.md` "Terminal Phase Ordering (Feature Branch Chain)" and the `chained-pr` skill). When archive-before-PR is in effect, pure Stacked-to-Main is unsupported: the orchestrator converges to Feature Branch Chain at `sdd-tasks` strategy selection (full rule: `openspec/specs/harness-workflow/spec.md` "Stacked-to-Main Archive Convergence" and the `chained-pr` skill)."
-  - [ ] Verify rendered AGENTS.md contains both phrases
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
+  - [x] Verify rendered AGENTS.md contains both phrases
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
 
-- [ ] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
-  - [ ] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
-  - [ ] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
-  - [ ] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
-  - [ ] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
+- [x] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
+  - [x] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
+  - [x] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
+  - [x] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
+  - [x] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
 
-- [ ] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
-  - [ ] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
-  - [ ] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
-  - [ ] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
-  - [ ] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
+- [x] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
+  - [x] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
+  - [x] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
+  - [x] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
+  - [x] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
 
-- [ ] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
-  - [ ] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
-  - [ ] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
-  - [ ] Verification: Review diff; line 117 now reflects post-ODD behavior
+- [x] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
+  - [x] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
+  - [x] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
+  - [x] Verification: Review diff; line 117 now reflects post-ODD behavior
 
 ---
 
