@@ -50,105 +50,105 @@ Chain strategy: feature-branch-chain
 - `docs(sdd-explore): align fast track guidance with ODD routing (1b)` — `skills/sdd-explore/SKILL.md` line 117: clarify small changes are classified by explore but `track: fast` only on explicit user request; default is inline or standard SDD route.
 
 **Tracker commits** (base: `feature/odd-routing`, after slices 1a and 1b merged):
-- `chore(archon): re-render CLAUDE.md and AGENTS.md with archive-ordering lines` — Disposable Go render helper (see Phase 4.4): write a temporary `cmd/rerender/main.go` that invokes `RenderClaudeMD()` and `RenderAgentsMD()` with current templates.go trailing values, writes both files, then delete the helper. Generated files, excluded from review budget. Verification: `git diff CLAUDE.md AGENTS.md` shows only Q7 archive-ordering lines added to the archive section (single-PR and Feature Branch Chain paragraphs).
+- `chore(archon): re-render CLAUDE.md and AGENTS.md with archive-ordering lines` — Disposable Go render helper (see Phase 4.4): write a temporary `cmd/rerender/main.go` that invokes `RenderClaudeMD()` and `RenderAgentsMD()` with current templates.go trailing values, writes both files, then delete the helper. Generated files, excluded from review budget. Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines (single-PR and Feature Branch Chain paragraphs).
 - `chore(archive): archive odd-routing (slice 1)` — merge spec files from `openspec/changes/odd-routing/specs/` into `openspec/specs/odd-routing/`; move `SESSION_STATUS.md`; update `openspec/map.md`. Final tracker PR merges to main.
 
 ---
 
 ## Phase 1: RED Tests (Test-First)
 
-- [ ] 1.1 Create `internal/initcmd/templates_odd_test.go` with failing tests for ODD requirements (no `templates_odd_test.go` exists yet):
-  - [ ] 1.1.1 `TestODDFrontDoor` subtest: for each ODD capability (authorization, genuine-decision asking, size classification, inline vs SDD route, named-reason delegation, public states), verify key substring appears in both Claude and OpenCode rendered templates. Each subtest asserts one requirement.
-  - [ ] 1.1.2 `TestODDOrdering` subtest: verify section order in rendered output is Persona < Request Routing < SDD Route < Rules. Both harnesses.
-  - [ ] 1.1.3 `TestODDParity` subtest: verify text before `## Rules` heading is byte-identical between Claude and OpenCode renderings.
-  - [ ] 1.1.4 `TestNoMandatoryArchonRoute` subtest: assert no line contains "Before delegating a phase, run `archon route`" and all `archon route` mentions say "optional" or "helper". Both harnesses. (Replaces deleted `TestArchonRouteInstructionPrecedesDelegateRule`.)
-  - [ ] 1.1.5 `TestPublicStatesExact` subtest: assert public-state labels are exactly `Working`, `Checking`, `Ready`, `Needs your decision` (no extra labels). Both harnesses.
-  - [ ] 1.1.6 `TestSDDGatesScoped` subtest: verify `(SDD route)` scope markers appear on Vague Request Guard, Preflight, Human Review Gate headings; no deviation (d) markers present.
-  - [ ] Verification: `go test ./internal/initcmd -run TestODD` → all subtests FAIL (RED)
+- [x] 1.1 Create `internal/initcmd/templates_odd_test.go` with failing tests for ODD requirements (no `templates_odd_test.go` exists yet):
+  - [x] 1.1.1 `TestODDFrontDoor` subtest: for each ODD capability (authorization, genuine-decision asking, size classification, inline vs SDD route, named-reason delegation, public states), verify key substring appears in both Claude and OpenCode rendered templates. Each subtest asserts one requirement.
+  - [x] 1.1.2 `TestODDOrdering` subtest: verify section order in rendered output is Persona < Request Routing < SDD Route < Rules. Both harnesses.
+  - [x] 1.1.3 `TestODDParity` subtest: verify text before `## Rules` heading is byte-identical between Claude and OpenCode renderings.
+  - [x] 1.1.4 `TestNoMandatoryArchonRoute` subtest: assert no line contains "Before delegating a phase, run `archon route`" and all `archon route` mentions say "optional" or "helper". Both harnesses. (Replaces deleted `TestArchonRouteInstructionPrecedesDelegateRule`.)
+  - [x] 1.1.5 `TestPublicStatesExact` subtest: assert public-state labels are exactly `Working`, `Checking`, `Ready`, `Needs your decision` (no extra labels). Both harnesses.
+  - [x] 1.1.6 `TestSDDGatesScoped` subtest: verify `(SDD route)` scope markers appear on Vague Request Guard, Preflight, Human Review Gate headings; no deviation (d) markers present.
+  - [x] Verification: `go test ./internal/initcmd -run TestODD` → all subtests FAIL (RED)
 
-- [ ] 1.2 Update `internal/initcmd/templates_test.go` test pins if needed to accommodate new template structure:
-  - [ ] Edit `TestTemplates_ContainSDDSessionPreflight` (lines 116–188): Add "Request Routing" and Q7 archive-ordering lines to the `required` slice to verify they appear in both harnesses.
-  - [ ] Edit `TestTemplates_AgentsAndClaudeSharedSections` (lines 355–395): Add "## Request Routing" to the `sharedSections` slice (lines 374–381); verify both AGENTS.md and CLAUDE.md contain it. Add assertion for "single-PR flow" and "Feature Branch Chain" in Session Status archive bullet.
-  - [ ] Edit `TestTemplates_FiveRules` (lines 190–252): Update `sharedRules` slice (lines 193–203) to remove the old Rule 2 about mandatory archon route; rewrite as: "1. Run Request Routing first" (new); "2. Check harness-workflow before phase transition; archon route is optional" (modified); preserve Rules 3–10. Verify exactly 10 rules, no Rule 11.
-  - [ ] Edit `TestTemplates_LeaderPersona` (lines 537–603): No changes to this test — Leader Persona section is unchanged.
-  - [ ] Delete test `TestTemplates_ArchonRouteInstructionPrecedesDelegateRule` (lines 256–298): It is replaced by `TestNoMandatoryArchonRoute` in Phase 1.1.4.
-  - [ ] Verification: `go test ./internal/initcmd/templates_test.go` → existing tests compile and report any pin breakage
+- [x] 1.2 Update `internal/initcmd/templates_test.go` test pins if needed to accommodate new template structure:
+  - [x] Edit `TestTemplates_ContainSDDSessionPreflight` (lines 116–188): Add "Request Routing" (Q7 archive-ordering pins deferred to slice 1b) to the `required` slice to verify they appear in both harnesses.
+  - [x] Edit `TestTemplates_AgentsAndClaudeSharedSections` (lines 355–395): Add "## Request Routing" to the `sharedSections` slice (lines 374–381); verify both AGENTS.md and CLAUDE.md contain it. Session Status archive-bullet assertion deferred to slice 1b.
+  - [x] Edit `TestTemplates_FiveRules` (lines 190–252): Update `sharedRules` slice (lines 193–203) to remove the old Rule 2 about mandatory archon route; rewrite as: "1. Run Request Routing first" (new); "2. Check harness-workflow before phase transition; archon route is optional" (modified); preserve Rules 3–10. Verify exactly 10 rules, no Rule 11.
+  - [x] Edit `TestTemplates_LeaderPersona` (lines 537–603): Only the "## Phase Order" pin renamed to "## SDD Route: Phase Order"; no other changes to this test — Leader Persona section is unchanged.
+  - [x] Delete test `TestTemplates_ArchonRouteInstructionPrecedesDelegateRule` (lines 256–298): It is replaced by `TestNoMandatoryArchonRoute` in Phase 1.1.4.
+  - [x] Verification: `go test ./internal/initcmd` → existing tests compile and pass (verified green)
 
 ---
 
 ## Phase 2: Feature & Specification Cleanup
 
-- [ ] 2.1 Delete stale "Leader Wiring" scenario and feature banner from `openspec/specs/local-model-router/local-model-router.feature`:
-  - [ ] Remove banner comment lines L343–345 that reference "Leader wiring: generated CLAUDE.md includes routing instruction"
-  - [ ] Remove scenario L348–352: "archon init generates CLAUDE.md with archon route instruction" (the stale scenario that mandates archon route)
-  - [ ] Keep all other 28 scenarios untouched (verify via `grep "Scenario:" | wc -l` goes 29 → 28)
-  - [ ] Verify: `git diff openspec/specs/local-model-router/local-model-router.feature` shows only lines 343–352 removed; no other deletions
-  - [ ] Verification: `grep -c "Scenario:" openspec/specs/local-model-router/local-model-router.feature` = 28
+- [x] 2.1 Delete stale "Leader Wiring" scenario and feature banner from `openspec/specs/local-model-router/local-model-router.feature`:
+  - [x] Remove banner comment lines L343–345 that reference "Leader wiring: generated CLAUDE.md includes routing instruction"
+  - [x] Remove scenario L348–352: "archon init generates CLAUDE.md with archon route instruction" (the stale scenario that mandates archon route)
+  - [x] Keep all other 28 scenarios untouched (verify via `grep "Scenario:" | wc -l` goes 29 → 28)
+  - [x] Verify: `git diff openspec/specs/local-model-router/local-model-router.feature` shows only lines 343–352 removed; no other deletions
+  - [x] Verification: `grep -c "Scenario:" openspec/specs/local-model-router/local-model-router.feature` = 28
 
-- [ ] 2.2 Verify `openspec/changes/odd-routing/specs/odd-routing/odd-routing.feature` contains all 14 happy/edge/error scenarios:
-  - [ ] All 14 scenarios present (Read-only, Change authorized, Destructive decision, Routine not asked, File count not decides, High-risk work, Small work inline, Large work SDD, Delegation named, Unnamed delegation inline, Chat translates, Unknown state, Both harnesses, Archive-ordering lines)
-  - [ ] Check tags (@happy, @error, @security, @edge) are consistent with risk classification
-  - [ ] Verification: `grep -c "Scenario:" openspec/changes/odd-routing/specs/odd-routing/odd-routing.feature` = 14
+- [x] 2.2 Verify `openspec/changes/odd-routing/specs/odd-routing/odd-routing.feature` contains all 14 happy/edge/error scenarios:
+  - [x] All 14 scenarios present (Read-only, Change authorized, Destructive decision, Routine not asked, File count not decides, High-risk work, Small work inline, Large work SDD, Delegation named, Unnamed delegation inline, Chat translates, Unknown state, Both harnesses, Archive-ordering lines)
+  - [x] Check tags (@happy, @error, @security, @edge) are consistent with risk classification
+  - [x] Verification: `grep -c "Scenario:" openspec/changes/odd-routing/specs/odd-routing/odd-routing.feature` = 14
 
 ---
 
 ## Phase 3: ODD Prose & Core Rules (RED → GREEN)
 
-- [ ] 3.1 Modify `internal/initcmd/templates.go` to add `## Request Routing` section and scope ODD sections:
-  - [ ] After `## Concise Chat Output`, before `## Phase Order`, insert new `## Request Routing` section with prose on: authorize (read-only never writes), classify by understanding/risk/resumability, route inline vs SDD, delegate for named reason, public states (see [design](design.md) section "Prose Structure")
-  - [ ] Rename/scope `## Phase Order` to `## SDD Route: Phase Order`; add one-line scope intro
-  - [ ] Rename/scope existing SDD section headings: `## SDD Session Preflight (SDD route)`, `## Vague Request Guard (SDD route)`, `## Human Review Gate (SDD route)` with one-line scope intro on each
-  - [ ] Update introductory preamble before Rules to: "Rules 1–10 apply on the SDD route. 1 Run Request Routing first. 2 Check harness-workflow before phase transition; archon route is optional. 3 (per-harness) delegate each phase..."
-  - [ ] Preserve Human Review Gate gate question verbatim: "¿Quieres ajustar algo en esta fase antes de continuar?"
-  - [ ] Verification: `go test ./internal/initcmd -run TestODDOrdering` → passes; order is Persona < Request Routing < SDD Route < Rules
+- [x] 3.1 Modify `internal/initcmd/templates.go` to add `## Request Routing` section and scope ODD sections:
+  - [x] After `## Concise Chat Output`, before `## Phase Order`, insert new `## Request Routing` section with prose on: authorize (read-only never writes), classify by understanding/risk/resumability, route inline vs SDD, delegate for named reason, public states (see [design](design.md) section "Prose Structure")
+  - [x] Rename/scope `## Phase Order` to `## SDD Route: Phase Order`; add one-line scope intro
+  - [x] Rename/scope existing SDD section headings: `## SDD Session Preflight (SDD route)`, `## Vague Request Guard (SDD route)`, `## Human Review Gate (SDD route)` with one-line scope intro on each
+  - [x] Update introductory preamble before Rules to: "Rules 1–10 apply on the SDD route. 1 Run Request Routing first. 2 Check harness-workflow before phase transition; archon route is optional. 3 (per-harness) delegate each phase..."
+  - [x] Preserve Human Review Gate gate question verbatim: "¿Quieres ajustar algo en esta fase antes de continuar?"
+  - [x] Verification: `go test ./internal/initcmd -run TestODDOrdering` → passes; order is Persona < Request Routing < SDD Route < Rules
 
-- [ ] 3.2 Ensure shared `orchestratorSections` contains identical ODD prose across both harnesses:
-  - [ ] The shared `orchestratorSections` constant (line 17) contains Request Routing section identically in both Claude and OpenCode renderings
-  - [ ] Per-harness Rules blocks diverge only in Rule 3's model-gate clause (`Claude` / `OpenCode` model references)
-  - [ ] All ODD prose (authorization, decision, routing, delegation, states) appears in shared sections
-  - [ ] Remove any references to non-existent `orchestratorSectionsClaude` or `orchestratorSectionsOpencode` constants; use only `orchestratorSections` (shared) and `orchestratorRulesClaude`/`orchestratorRulesOpencode` (per-harness)
-  - [ ] Verification: `go test ./internal/initcmd -run TestODDParity` → byte-identical text before `## Rules` heading in both harnesses
+- [x] 3.2 Ensure shared `orchestratorSections` contains identical ODD prose across both harnesses:
+  - [x] The shared `orchestratorSections` constant (line 17) contains Request Routing section identically in both Claude and OpenCode renderings
+  - [x] Per-harness Rules blocks diverge only in Rule 3's model-gate clause (`Claude` / `OpenCode` model references)
+  - [x] All ODD prose (authorization, decision, routing, delegation, states) appears in shared sections
+  - [x] Remove any references to non-existent `orchestratorSectionsClaude` or `orchestratorSectionsOpencode` constants; use only `orchestratorSections` (shared) and `orchestratorRulesClaude`/`orchestratorRulesOpencode` (per-harness)
+  - [x] Verification: `go test ./internal/initcmd -run TestODDParity` → byte-identical text before `## Rules` heading in both harnesses
 
-- [ ] 3.3 Verify Rules 1–10 count is preserved and rule numbers are stable:
-  - [ ] Rule 1: Run Request Routing first (new)
-  - [ ] Rule 2: Check harness-workflow before phase transition; archon route is optional (modified)
-  - [ ] Rule 3: Delegate to archon-<phase> (unchanged per-harness)
-  - [ ] Rules 4–10: existing rules (renumbered from prior 1–9, with archive and commit-auth rules)
-  - [ ] Verification: `grep "^[0-9]\+\. " CLAUDE.md | wc -l` ≈ 10 rules (Rules 1–10, with no Rule 11)
+- [x] 3.3 Verify Rules 1–10 count is preserved and rule numbers are stable:
+  - [x] Rule 1: Run Request Routing first (new)
+  - [x] Rule 2: Check harness-workflow before phase transition; archon route is optional (modified)
+  - [x] Rule 3: Delegate to archon-<phase> (unchanged per-harness)
+  - [x] Rules 4–10: existing rules (renumbered from prior 1–9, with archive and commit-auth rules)
+  - [ ] Verification (tracker re-render): `grep "^[0-9]\+\. " CLAUDE.md | wc -l` ≈ 10 rules (Rules 1–10, with no Rule 11)
 
-- [ ] 3.4 Run all ODD tests to verify prose makes them GREEN:
-  - [ ] Verification: `go test ./internal/initcmd -run TestODD` → all subtests pass (1.1.1–1.1.6 now GREEN)
-  - [ ] Verification: `go test ./internal/initcmd -run TestNoMandatoryArchonRoute` → passes (no mandatory "Before delegating..." found)
-  - [ ] Verification: `go test ./internal/initcmd -run TestPublicStatesExact` → passes (four states only)
+- [x] 3.4 Run all ODD tests to verify prose makes them GREEN:
+  - [x] Verification: `go test ./internal/initcmd -run TestODD` → all subtests pass (1.1.1–1.1.6 now GREEN)
+  - [x] Verification: `go test ./internal/initcmd -run TestNoMandatoryArchonRoute` → passes (no mandatory "Before delegating..." found)
+  - [x] Verification: `go test ./internal/initcmd -run TestPublicStatesExact` → passes (four states only)
 
 ---
 
 ## Phase 4: Archive Lines & Secondary Updates (Slice 1b, Test-First)
 
-- [ ] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
-  - [ ] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
+- [x] 4.1 Add test `TestArchiveOrderingLines` to `templates_odd_test.go` (RED test, before prose):
+  - [x] Create subtest that verifies rendered CLAUDE.md contains both phrases verbatim from HEAD:
     - "In the single-PR flow the archive commit is staged BEFORE the PR is opened, so archive history travels inside the change's PR."
     - "In the Feature Branch Chain flow the archive commit is staged on the tracker branch after the integrated judge passes and before the tracker merges to `main` (Full rule: `openspec/specs/harness-workflow/spec.md` "Terminal Phase Ordering (Feature Branch Chain)" and the `chained-pr` skill). When archive-before-PR is in effect, pure Stacked-to-Main is unsupported: the orchestrator converges to Feature Branch Chain at `sdd-tasks` strategy selection (full rule: `openspec/specs/harness-workflow/spec.md` "Stacked-to-Main Archive Convergence" and the `chained-pr` skill)."
-  - [ ] Verify rendered AGENTS.md contains both phrases
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
+  - [x] Verify rendered AGENTS.md contains both phrases
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → FAILS (RED)
 
-- [ ] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
-  - [ ] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
-  - [ ] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
-  - [ ] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
-  - [ ] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
-  - [ ] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
+- [x] 4.2 Fold archive-ordering lines (Q7 from design) into `templates.go` under `## SDD Route: Phase Order` and Session Status sections (GREEN):
+  - [x] In shared `orchestratorSections`, locate `## SDD Route: Phase Order` section (after phase list line)
+  - [x] Add both Q7 verbatim paragraphs from HEAD CLAUDE.md after the phase list and before `## SDD Session Preflight` section
+  - [x] Also update Session Status bullet under archive rules to include the Q7 wording: "During `archive`, MOVE `SESSION_STATUS.md` into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to `main` (Feature Branch Chain flow), then remove it from the root."
+  - [x] Lines must appear in both Claude and OpenCode renderings (via shared `orchestratorSections`)
+  - [x] Verification: `go test ./internal/initcmd -run TestArchiveOrderingLines` → passes (GREEN)
 
-- [ ] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
-  - [ ] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
-  - [ ] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
-  - [ ] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
-  - [ ] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
+- [x] 4.3 Update `skills/concise-output/SKILL.md` to scope gate language to SDD route:
+  - [x] Find gate-question mentions ("Needs your decision", confirm before proceeding) and add scope marker `(SDD route)` or note that gate applies only within SDD flow
+  - [x] Preserve the gate question verbatim for SDD route: "¿Quieres ajustar algo en esta fase antes de continuar?"
+  - [x] Remove stale "A–E" labeling if present; drop references to non-SDD confirmation patterns
+  - [x] Verification: Review diff; gate language clarifies SDD scope; gate question still recognizable
 
-- [ ] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
-  - [ ] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
-  - [ ] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
-  - [ ] Verification: Review diff; line 117 now reflects post-ODD behavior
+- [x] 4.4 Fix `skills/sdd-explore/SKILL.md` line 117 to align with ODD routing:
+  - [x] Current line 117 suggests `track: fast` as default for small changes — update to reflect that after odd-routing, `fast` is NOT auto-suggested for small changes; small changes go inline or to SDD route per Authorization/Classification rules
+  - [x] Reword guidance to: small changes are classified by sdd-explore but only use `track: fast` if the user explicitly requests it; default is inline or standard SDD route
+  - [x] Verification: Review diff; line 117 now reflects post-ODD behavior
 
 ---
 
@@ -160,7 +160,7 @@ Chain strategy: feature-branch-chain
   - [ ] Writes output directly to `CLAUDE.md` and `AGENTS.md` at repo root
   - [ ] After rendering, delete the helper: `rm cmd/rerender/main.go` and `rm -rf cmd/rerender/`
   - [ ] Verification: `git status` shows only CLAUDE.md and AGENTS.md modified (no cmd/rerender/ present in final commit)
-  - [ ] Verification: `git diff CLAUDE.md AGENTS.md` shows only the Q7 archive-ordering lines in the archive section; no other substantive changes
+  - [ ] Verification: `git diff CLAUDE.md AGENTS.md` shows all ODD prose (Request Routing, SDD-route scoping, rules) plus the Q7 archive-ordering lines; no unrelated changes
 
 ---
 
@@ -179,21 +179,21 @@ Chain strategy: feature-branch-chain
 
 | Spec File | Scenario | Test Name / Manual Walk-through | Type |
 |-----------|----------|----------------------------------|------|
-| odd-routing.feature | Read-only request never writes | TestODDFrontDoor_Authorization_ReadOnly | Test |
-| odd-routing.feature | Change request is authorized | TestODDFrontDoor_Authorization_ChangeAllowed | Test |
-| odd-routing.feature | Destructive action requires a decision | TestODDFrontDoor_Decision_Destructive | Test |
-| odd-routing.feature | Routine step is not asked | TestODDFrontDoor_Decision_Routine | Test |
-| odd-routing.feature | File count does not decide size | TestODDFrontDoor_Classification_NotByFileCount | Test |
-| odd-routing.feature | High-risk work is never classified small | TestODDFrontDoor_Classification_HighRisk | Test |
-| odd-routing.feature | Small work runs inline | TestODDFrontDoor_Route_SmallInline | Test |
-| odd-routing.feature | Large work takes the SDD route | TestODDFrontDoor_Route_LargeSDD | Test |
-| odd-routing.feature | Delegation states its reason | TestODDFrontDoor_Delegation_Named | Test |
-| odd-routing.feature | Unnamed delegation stays inline | TestODDFrontDoor_Delegation_Unnamed | Test |
-| odd-routing.feature | Chat translates public states | TestODDFrontDoor_States_Translation | Test |
-| odd-routing.feature | Unknown state label is not emitted | TestODDFrontDoor_States_Exact | Test |
-| odd-routing.feature | Both harnesses render the ODD front door | TestODDFrontDoor_HarnessRendering | Test |
-| odd-routing.feature | Archive-ordering lines survive init | TestArchiveOrderingLines | Test |
-| local-model-router.feature | Rendered leader prompt does not mandate archon route | TestNoMandatoryArchonRoute | Test |
+| odd-routing.feature | Read-only request never writes | TestODDFrontDoor/<harness>/Authorization_ReadOnly | Test |
+| odd-routing.feature | Change request is authorized | TestODDFrontDoor/<harness>/Authorization_ChangeAllowed | Test |
+| odd-routing.feature | Destructive action requires a decision | TestODDFrontDoor/<harness>/Decision_Destructive | Test |
+| odd-routing.feature | Routine step is not asked | TestODDFrontDoor/<harness>/Decision_Routine | Test |
+| odd-routing.feature | File count does not decide size | TestODDFrontDoor/<harness>/Classification_NotByFileCount | Test |
+| odd-routing.feature | High-risk work is never classified small | TestODDFrontDoor/<harness>/Classification_HighRisk | Test |
+| odd-routing.feature | Small work runs inline | TestODDFrontDoor/<harness>/Route_SmallInline | Test |
+| odd-routing.feature | Large work takes the SDD route | TestODDFrontDoor/<harness>/Route_LargeSDD | Test |
+| odd-routing.feature | Delegation states its reason | TestODDFrontDoor/<harness>/Delegation_Named | Test |
+| odd-routing.feature | Unnamed delegation stays inline | TestODDFrontDoor/<harness>/Delegation_Unnamed | Test |
+| odd-routing.feature | Chat translates public states | TestODDFrontDoor/<harness>/States_Translation | Test |
+| odd-routing.feature | Unknown state label is not emitted | TestPublicStatesExact | Test |
+| odd-routing.feature | Both harnesses render the ODD front door | TestODDFrontDoor/<harness>/HarnessRendering | Test |
+| odd-routing.feature | Archive-ordering lines survive init | TestArchiveOrderingLines/<harness>/{SinglePR,FeatureBranchChain_StackedConvergence,SessionStatusArchiveBullet} | Test |
+| local-model-router.feature | Rendered leader prompt does not mandate archon route | TestNoMandatoryArchonRoute/<harness> | Test |
 | harness-workflow.feature | (via spec) | Manual walk-through in verify phase | Behavioral |
 | harness-fast-track.feature | (via spec) | Manual walk-through in verify phase | Behavioral |
 | harness-bugfix-track.feature | (via spec) | Manual walk-through in verify phase | Behavioral |

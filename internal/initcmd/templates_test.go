@@ -136,9 +136,12 @@ func TestTemplates_ContainSDDSessionPreflight(t *testing.T) {
 			}
 
 			required := []string{
-				"## SDD Session Preflight (HARD GATE)",
-				"## Vague Request Guard (MANDATORY)",
-				"## Human Review Gate (MANDATORY)",
+				"## SDD Session Preflight (SDD route)",
+				"## Vague Request Guard (SDD route)",
+				"## Human Review Gate (SDD route)",
+				"## Request Routing",
+				archiveSinglePRLine,
+				archiveChainParagraph,
 				"¿Quieres ajustar algo en esta fase antes de continuar?",
 				"Ritmo",
 				"interactivo",
@@ -191,8 +194,8 @@ func TestTemplates_FiveRules(t *testing.T) {
 	// Rules shared across both harnesses (rules 1, 2, 4-10). Rule 3 is
 	// per-harness (see rule3Want below).
 	sharedRules := []string{
-		"1. Check harness-workflow before any phase transition",
-		"2. Before delegating a phase, run `archon route '<message>'` and use its resolved phase; invoke the model classifier (`skills/sdd-router`) when output is `CLASSIFY`; surface ASK to the user",
+		"1. Run Request Routing first",
+		"2. Check harness-workflow before any phase transition; `archon route` is an optional helper",
 		"4. Write/update SESSION_STATUS.md at the root on every phase transition",
 		"5. After every phase that produces an editable artifact, run the Human Review Gate",
 		"6. After verify, invoke harness-judge",
@@ -246,52 +249,6 @@ func TestTemplates_FiveRules(t *testing.T) {
 			// Ensure there is no rule 11 (exactly 10 rules).
 			if strings.Contains(content, "11. ") {
 				t.Errorf("%s should have exactly 10 rules, found rule 11", tt.name)
-			}
-		})
-	}
-}
-
-// Slice B (local-model-router): the routing rule (archon route) must precede
-// the harness-workflow delegation rule in both rendered orchestrator docs.
-func TestTemplates_ArchonRouteInstructionPrecedesDelegateRule(t *testing.T) {
-	data := TemplateData{
-		Agent:          "opencode",
-		HarnessVersion: "1.0.0",
-		SkillCount:     10,
-	}
-
-	tests := []struct {
-		name   string
-		render func(TemplateData) (string, error)
-	}{
-		{"AGENTS.md", RenderAgentsMD},
-		{"CLAUDE.md", RenderClaudeMD},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			content, err := tt.render(data)
-			if err != nil {
-				t.Fatalf("render error = %v", err)
-			}
-
-			if !strings.Contains(content, "archon route") {
-				t.Fatalf("%s does not contain \"archon route\"", tt.name)
-			}
-
-			routeIdx := strings.Index(content, "archon route")
-			delegateIdx := strings.Index(content, "You MUST delegate each phase by invoking its `archon-<phase>` subagent")
-			if delegateIdx == -1 {
-				t.Fatalf("%s missing the harness-workflow delegation rule", tt.name)
-			}
-			if routeIdx >= delegateIdx {
-				t.Errorf("%s: routing rule (archon route) must precede the delegation rule; got routeIdx=%d delegateIdx=%d", tt.name, routeIdx, delegateIdx)
-			}
-
-			// The routing rule must also be downstream of the harness-workflow gate rule (rule 1).
-			gateIdx := strings.Index(content, "Check harness-workflow before any phase transition")
-			if gateIdx == -1 || gateIdx >= routeIdx {
-				t.Errorf("%s: routing rule must appear after the harness-workflow gate rule", tt.name)
 			}
 		})
 	}
@@ -372,11 +329,14 @@ func TestTemplates_AgentsAndClaudeSharedSections(t *testing.T) {
 	// Both docs must share the SDD Session Preflight, Vague Request Guard, and
 	// Human Review Gate sections from orchestratorSections.
 	sharedSections := []string{
-		"## SDD Session Preflight (HARD GATE)",
-		"## Vague Request Guard (MANDATORY)",
-		"## Human Review Gate (MANDATORY)",
+		"## SDD Session Preflight (SDD route)",
+		"## Vague Request Guard (SDD route)",
+		"## Human Review Gate (SDD route)",
 		"## Leader Persona",
+		"## Request Routing",
+		"## SDD Route: Phase Order",
 		"## Session Status (SESSION_STATUS.md) — MANDATORY",
+		archiveSessionStatusBullet,
 		"## Commit Attribution (HARD RULE)",
 	}
 	for _, section := range sharedSections {
@@ -563,7 +523,7 @@ func TestTemplates_LeaderPersona(t *testing.T) {
 
 			// Verify ordering: persona must come before Phase Order
 			personaIdx := strings.Index(content, "## Leader Persona")
-			phaseOrderIdx := strings.Index(content, "## Phase Order")
+			phaseOrderIdx := strings.Index(content, "## SDD Route: Phase Order")
 			if personaIdx == -1 || phaseOrderIdx == -1 {
 				t.Errorf("%s missing persona or phase order section", tt.name)
 			} else if personaIdx >= phaseOrderIdx {

@@ -340,17 +340,6 @@ Feature: local-model-router — hybrid deterministic + model phase dispatch
     When the code pre-router resolves the successor
     Then the resolved phase is "spec"
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # Leader wiring: generated CLAUDE.md includes routing instruction
-  # ──────────────────────────────────────────────────────────────────────────
-
-  @happy
-  Scenario: archon init generates CLAUDE.md with archon route instruction
-    Given archon init is run with default config
-    When the generated CLAUDE.md is read
-    Then it contains the text "archon route"
-    And the routing rule appears before the harness-workflow delegation rule
-
   # ──────────────────────────────────────────────────────────────────────────────────
   # Model classifier: does not execute phase in same turn
   # ──────────────────────────────────────────────────────────────────────────────────
