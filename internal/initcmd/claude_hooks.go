@@ -95,8 +95,8 @@ cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null) || exit 0
 status_file="$cwd/SESSION_STATUS.md"
 [ -f "$status_file" ] || exit 0
 
-printf '## Resuming an in-progress Archon SDD session\n\n'
-printf 'SESSION_STATUS.md exists at the project root. Read it first, per the Session Status contract in CLAUDE.md, before taking any other action. Its contents:\n\n'
+printf '## Resuming an in-progress Archon session\n\n'
+printf 'SESSION_STATUS.md exists at the project root. Read it first, per the Session Status contract in CLAUDE.md, before taking any other action. If it names a feature document, read that document too, then reconcile with git status and git diff before acting. Its contents:\n\n'
 cat "$status_file"
 
 exit 0
