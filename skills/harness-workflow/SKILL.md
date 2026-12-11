@@ -25,9 +25,8 @@ The phase sequence is determined by the change's `track` field in `state.yaml`:
 - **`fast`**: `explore → spec → apply → verify → archive`, no judge
   (phases `propose`, `design`, `tasks`, and `judge` are not part of this sequence;
   `fast`'s `spec` phase still produces a full Gherkin spec, unlike `bugfix`'s scoped
-  3-section format — see [[harness-fast-track]]. Entered only via `sdd-explore`'s
-  sizing suggestion plus a confirmed preflight deviation question, never
-  auto-selected. Mechanically, the ONLY way to switch an existing change onto
+  3-section format — see [[harness-fast-track]]. Entered only when the user
+  explicitly requests it, never suggested or auto-selected. Mechanically, the ONLY way to switch an existing change onto
   `fast` is `archon workflow complete --change {name} --size small --track fast`
   (both flags in the SAME call — `complete` now rejects a second call on an
   already-completed phase, so `--size` cannot be added afterward) at the

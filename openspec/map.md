@@ -23,6 +23,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[local-model-router]] — Specify the behavior of the hybrid phase-dispatch router: a deterministic code pre-router (`archon route`) plus a model classifier (`skills/sdd-router/SKILL.md`) that together resolve which SDD phase to target from a natural-language user message. This spec is the contract the verify phase tests against.
 - [[model-effort-variants]] — Let users pick an effort/reasoning level for reasoning-capable models in the TUI Models picker, persist it on `config.ModelRef.Effort`, and write it to `opencode.json` as the per-agent `variant` field — without any opencode plugin, variants cache, or embedded-asset subsystem (availability is derived from the existing `opencode.Model.Reasoning` flag).
 - [[model-ref]] — Define a structured `provider + model` representation (`ModelRef`) that replaces flat model strings in `config.ModelConfig`, with a `FullID()` accessor and back-compatible YAML (un)marshalling so existing flat-string `config.yaml` files load and re-save byte-identical until the user re-picks a model.
+- [[odd-routing]] — The ODD front door of the generated leader prompt (`CLAUDE.md` / `AGENTS.md`, rendered by `archon init`): authorize first, ask only for genuine decisions, classify size by understanding/risk/resumability, run small work inline, send large work down the existing SDD route, and delegate only for a named reason. Prose-only; no Go runtime change.
 - [[opencode-model-cache]] — Define a structured reader for opencode's provider-keyed cache (`~/.cache/opencode/models.json`) that preserves the provider, degrades gracefully when the cache is absent, and serves as the primary catalog source in `ResolveModels` with the existing `opencode models` shell-out retained as a fallback (PR #45 preserved, not reverted).
 - [[opencode-phase-writers]] — For an opencode project, `archon init` and the TUI save path MUST write one `archon-<phase>` subagent into `opencode.json` per resolvable SDD phase, each carrying its resolved per-phase model as a `provider/model` FullID, alongside the existing `archon-leader`. Resolution reuses `config.ResolvePhaseModels`, so the opencode subagents agree with the AGENTS.md "Phase Models" advisory. The leader's shape and behavior are unchanged.
 - [[opencode-provider-catalog]] — Provide provider/model query helpers over the opencode cache (`internal/opencode`) so the TUI (Slice 3b) can build a provider→model picker: which providers are usable for SDD and which of their models support tool_call. Additive, pure, deterministic. No UI behavior change in this slice.
@@ -47,6 +48,8 @@ this preamble is authored prose and is preserved across every regeneration. See
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
+### 2026-12-10
+- [odd-routing](changes/archive/2026-12-10-odd-routing/proposal.md)
 ### 2026-10-28
 - [proportional-phase-gating](changes/archive/2026-10-28-proportional-phase-gating/proposal.md)
 ### 2026-09-16
@@ -100,12 +103,13 @@ this preamble is authored prose and is preserved across every regeneration. See
 
 ## Backlinks
 - [[archon-map]] ← obsidian-vault-specs
-- [[harness-bugfix-track]] ← proportional-phase-gating, streamline-harness
-- [[harness-fast-track]] ← proportional-phase-gating
+- [[harness-bugfix-track]] ← odd-routing, proportional-phase-gating, streamline-harness
+- [[harness-fast-track]] ← odd-routing, proportional-phase-gating
 - [[harness-init]] ← streamline-harness
 - [[harness-judge]] ← chained-pr-archive, proportional-phase-gating, streamline-harness
-- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, proportional-phase-gating, stacked-pr-archive, streamline-harness
-- [[local-model-router]] ← local-model-router
+- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
+- [[local-model-router]] ← local-model-router, odd-routing
+- [[odd-routing]] ← odd-routing
 - [[openspec-convention]] ← obsidian-vault-specs
 - [[sdd-archive]] ← obsidian-vault-specs
 - [[sdd-init]] ← obsidian-vault-specs

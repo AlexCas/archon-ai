@@ -1,6 +1,6 @@
 # harness-fast-track Specification
 
-<!-- [[harness-fast-track]] · [proposal](../../proposal.md) · [exploration](../../exploration.md) -->
+<!-- [[harness-fast-track]] -->
 
 ## Purpose
 
@@ -78,26 +78,38 @@ Scenario: Verify transitions straight to archive regardless of tier
 
 ### Requirement: Suggestion-only entry via sizing classification
 
-`sdd-explore` MUST classify a change's size as `small`, `substantial`, or `unknown`. For
-`small`, the orchestrator MAY suggest `track: fast` via the existing preflight
-deviation-question pattern (one scoped question) — the orchestrator MUST NOT silently
-auto-select `fast`. On `unknown`, the track MUST default to `full`. On confirmation, the
-orchestrator MUST persist the switch via `archon workflow complete --change {name}
---size small --track fast` (both flags in the SAME call — `complete` rejects a second
-call on an already-completed phase, so `--size` cannot be attached afterward) at the
-moment `explore` completes — the only CLI call and the only phase boundary that may
-change an existing change's track; `advance --to {phase}`'s `--track` flag bootstraps a
-brand-new change only and has no effect once `state.yaml` exists.
+`sdd-explore` MUST classify a change's size as `small`, `substantial`, or `unknown`. The
+orchestrator MUST NOT suggest `track: fast` from that classification and MUST NOT
+silently auto-select `fast`; `fast` MUST be entered only when the user explicitly requests
+it for a change on the SDD route. Absent that request (including on `unknown`), the track
+MUST default to `full`. On an explicit request, the orchestrator MUST persist the switch
+via `archon workflow complete --change {name} --size small --track fast` (both flags in
+the SAME call — `complete` rejects a second call on an already-completed phase, so
+`--size` cannot be attached afterward) at the moment `explore` completes — the only CLI
+call and the only phase boundary that may change an existing change's track;
+`advance --to {phase}`'s `--track` flag bootstraps a brand-new change only and has no
+effect once `state.yaml` exists.
+(Previously: a `small` classification let the orchestrator suggest `fast` via one scoped preflight deviation question.)
 
-#### Scenario: Small classification suggests fast via one scoped question
+#### Scenario: Small classification does not suggest fast
+
+```gherkin
+@error @security
+Scenario: Small classification does not suggest fast
+  Given sdd-explore classifies the change size as small
+  And the user has not requested the fast track
+  When the orchestrator prepares the track decision
+  Then it MUST NOT suggest or select track fast
+```
+
+#### Scenario: Explicit request selects fast
 
 ```gherkin
 @happy
-Scenario: Small classification suggests fast via one scoped question
-  Given sdd-explore classifies the change size as small
-  When the orchestrator prepares the track decision
-  Then it surfaces exactly one scoped question suggesting track fast
-  And it does not select fast without the user's confirmation
+Scenario: Explicit request selects fast
+  Given the user explicitly asks for the fast track on an SDD change
+  When explore completes
+  Then the orchestrator persists track fast with size small in one complete call
 ```
 
 #### Scenario: Unknown classification defaults to full
@@ -113,16 +125,29 @@ Scenario: Unknown classification defaults to full
 
 ### Requirement: Human Review Gate preserved
 
-The fast track MUST NOT skip the Human Review Gate for phases it retains. The gate MUST
-fire after `spec` (fast's only gated artifact phase), exactly as it would under `full`.
+On the SDD route, the fast track MUST NOT skip the Human Review Gate for phases it
+retains. The gate MUST fire after `spec` (fast's only gated artifact phase), exactly as it
+would under `full`. Work routed inline by [[odd-routing]] has no fast track and no
+per-artifact gate; it asks only for genuine decisions.
+(Previously: unscoped; did not distinguish the SDD route from inline work.)
 
 #### Scenario: Human Review Gate fires once after spec
 
 ```gherkin
-@happy
+@happy @security
 Scenario: Human Review Gate fires once after spec
-  Given a fast change producing a full spec
+  Given a fast change on the SDD route producing a full spec
   When the spec phase completes
   Then the Human Review Gate fires for the spec
-  And it does not fire again before apply
+  And the orchestrator MUST NOT continue to apply before the user answers it
+```
+
+#### Scenario: Inline work has no per-artifact gate
+
+```gherkin
+@edge
+Scenario: Inline work has no per-artifact gate
+  Given authorized small work running inline
+  When the work produces an edit
+  Then no Human Review Gate question is asked for it
 ```

@@ -1,6 +1,6 @@
 # Delta for harness-workflow
 
-<!-- [[harness-workflow]] · [proposal](../../proposal.md) · [exploration](../../exploration.md) -->
+<!-- [[harness-workflow]] -->
 
 This delta makes the phase state machine track-aware (full vs bugfix), removes the
 engram/none artifact-store scope branches (artifacts are ALWAYS OpenSpec), reflects the
@@ -91,9 +91,10 @@ Scenario: Bugfix track skip is blocked
 
 `track` MUST additionally accept `fast` as a third value, alongside `full` and
 `bugfix`. The `fast` phase sequence and its gates are governed entirely by
-[[harness-fast-track]]. `fast` MUST only be entered via `sdd-explore`'s sizing
-suggestion and a confirmed preflight deviation question — the orchestrator MUST NOT
-silently auto-select it.
+[[harness-fast-track]]. `fast` MUST only be entered on the user's explicit request for
+the fast track on the SDD route — the orchestrator MUST NOT silently auto-select it and
+MUST NOT suggest it from `sdd-explore`'s sizing classification.
+(Previously: `fast` was entered via `sdd-explore`'s `small` sizing suggestion plus a confirmed preflight deviation question.)
 
 #### Scenario: Fast track is resolved alongside full and bugfix
 
@@ -109,12 +110,12 @@ Scenario: Fast track is resolved alongside full and bugfix
 #### Scenario: Fast is never silently auto-selected
 
 ```gherkin
-@error
+@error @security
 Scenario: Fast is never silently auto-selected
   Given sdd-explore classifies a change's size as small
+  And the user has not explicitly requested the fast track
   When the orchestrator prepares the track decision
-  Then track fast is only set after the user confirms the scoped suggestion
-  And harness-workflow never sets track fast without that confirmation
+  Then the orchestrator MUST NOT set or suggest track fast
 ```
 
 ### Requirement: Stacked-to-Main Archive Convergence
@@ -329,12 +330,16 @@ Scenario: SESSION_STATUS.md's phase block is generated, not hand-typed
 
 The SDD session preflight MUST be a fixed standard default expressed as prose in the
 orchestrator files (`CLAUDE.md`/`AGENTS.md`) and their source template — NOT a Go config
-struct and NOT a per-session multi-group questionnaire. The standard default is:
-Ritmo=interactivo, Artefactos=OpenSpec, PRs=ask-but-default-chained, Revisión=800 lines.
-The default path MUST be applied SILENTLY (no preflight ceremony). The orchestrator MUST
-surface a scoped one-line decision ONLY on a genuine deviation: (a) the estimate exceeds
-the 800-line budget, (b) the change is trivially small (suggest a single PR), or (c) the
-user explicitly asks to adjust. Absent a deviation, no preflight question is asked.
+struct and NOT a per-session multi-group questionnaire. The preflight MUST apply only
+once [[odd-routing]] has routed the work to SDD; inline work MUST NOT trigger it. The
+standard default is: Ritmo=interactivo, Artefactos=OpenSpec, PRs=ask-but-default-chained,
+Revisión=800 lines. The default path MUST be applied SILENTLY (no preflight ceremony).
+The orchestrator MUST surface a scoped one-line decision ONLY on a genuine deviation:
+(a) the estimate exceeds the 800-line budget, (b) the change is trivially small (suggest
+a single PR), or (c) the user explicitly asks to adjust. An `sdd-explore` `small`
+classification MUST NOT be a deviation and MUST NOT trigger a `track: fast` suggestion.
+Absent a deviation, no preflight question is asked.
+(Previously: applied to every session regardless of route; the prose also carried deviation (d), explore `small` -> suggest `track: fast`.)
 
 #### Scenario: Standard default is applied silently
 
@@ -367,4 +372,14 @@ Scenario: Trivially small change suggests a single PR
   When the orchestrator prepares the PR strategy
   Then it may suggest a single PR instead of a chain
   And it asks at most one scoped question
+```
+
+#### Scenario: Inline work skips the preflight
+
+```gherkin
+@edge @security
+Scenario: Inline work skips the preflight
+  Given odd-routing classified authorized work as small
+  When the leader runs it inline
+  Then the orchestrator MUST NOT apply the preflight or ask a preflight question
 ```

@@ -1,6 +1,6 @@
 # local-model-router Specification
 
-<!-- proposal: [proposal](../../proposal.md) | exploration: [exploration](../../exploration.md) -->
+<!-- -->
 
 ## Purpose
 
@@ -471,23 +471,3 @@ Scenario: Model classifier outputs target then stops
   And does not begin executing a design phase task
 ```
 
----
-
-### Requirement: Leader Wiring (orchestratorRules)
-
-`internal/initcmd/templates.go` MUST add a routing step to both
-`orchestratorRulesClaude` and `orchestratorRulesOpencode`: "Before delegating a
-phase, run `archon route '<message>'` and use its resolved phase; invoke the model
-classifier when output is `CLASSIFY`; surface ASK to the user." The routing step MUST
-be inserted so that existing rules (harness-workflow gate, delegate) remain intact and
-downstream from it.
-
-#### Scenario: Generated CLAUDE.md includes routing instruction
-
-```gherkin
-Scenario: archon init generates CLAUDE.md with routing rule
-  Given archon init is run with default config
-  When the generated CLAUDE.md is read
-  Then it contains the text "archon route"
-  And the routing rule precedes the harness-workflow delegation rule
-```
