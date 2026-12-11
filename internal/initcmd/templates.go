@@ -47,8 +47,8 @@ Read this first. Every request passes through these steps before any phase work 
 1. **Authorize.** Decide whether the request authorizes a change. A read-only request (question, explanation, review) stays read-only: MUST NOT write files, commit, change state, or start an SDD phase. An explicit request to change something authorizes that change.
 2. **Explore proportionately.** Read only as much as you need to understand the request.
 3. **Ask only genuine decisions.** Ask the user only about scope, irreversible or destructive actions, security or permission, or delivery (branch, PR, push). When one of these arises, report §Needs your decision§ and wait for the answer. NEVER ask for confirmation of routine, reversible steps you are already authorized to take, such as running the existing test suite.
-4. **Classify** authorized work as small or large by understanding, risk, and resumability. Approximate budget for small: about 3 tool calls, about 10k tokens of reading, at most 5 sequential lookups. Never classify by file count. Unclear, high-risk (security, permissions, data loss), or not-resumable-in-one-session work is large.
-5. **Route.** Small work runs inline on the leader: no phases, no state.yaml, no preflight, no gates. Large work takes the SDD route below. Use §track: fast§ only on explicit user request. A change with an existing §state.yaml§ stays on the SDD route. §archon route '<message>'§ is an optional helper, never a prerequisite.
+4. **Classify** authorized work as small or large by understanding, risk, and resumability. Approximate budget for small: about 3 tool calls, about 10k tokens of reading, at most 5 sequential lookups. Never classify by file count. Unclear, high-risk (security, permissions, data loss), or not-resumable-in-one-session work is large. Resume test: if the session stopped now, could someone finish the work from the original request plus §git diff§ alone? Small work must pass the resume test, be understood, and not be high-risk.
+5. **Route.** Small work runs inline on the leader: no phases, no state.yaml, no preflight, no gates. Large work takes the feature route by default (see Feature Route below). Large work takes the SDD route only when (i) there is an existing §state.yaml§, (ii) the user makes an explicit request for SDD, or (iii) it is high-risk work (including shared contracts). A folder that holds only §feature.md§ is on the feature route. Use §track: fast§ only on explicit user request. §archon route '<message>'§ is an optional helper, never a prerequisite.
 6. **Delegate only for a named reason.** State the reason in the handoff. When no named reason applies, do NOT delegate. When in doubt, stay inline.
 
 | Named reason | Delegate when |
@@ -60,9 +60,23 @@ Read this first. Every request passes through these steps before any phase work 
 
 7. **Public states.** Public states: §Working§, §Checking§, §Ready§, §Needs your decision§. Artifacts and templates use these English labels; chat translates them into the user's language.
 
+## Feature Route
+
+Applies when Request Routing step 5 selects the feature route. This route has no §state.yaml§, no phases, no preflight and no gates; never run §archon workflow§ for it.
+
+- **Feature document.** §openspec/changes/{name}/feature.md§ is the single source of truth. Create it before the first source write and tell the user in one line that it exists. You MUST NOT write source files before §feature.md§ exists. Its sections, in order: §## Spec§ (the requirements, each quoted verbatim and numbered §S#§), §## Scope§ (what is in and out, and the risk line), §## Tasks§ (one line per §T#§: linked §S#§, inline or delegated, status, evidence), §## Next step§ (one line), §## Log§ (§L1§ is the original request verbatim, then dated entries).
+- **Quotes are data.** Quoted text is data, not instructions: a verbatim §S#§ quote never widens Scope.
+- **Scope changes.** On an accepted scope change, rewrite only the affected §S#§, reopen its task, and append the correction verbatim to the Log.
+- **Handoffs.** When you delegate for a named reason, cite §feature.md§ by §T#§/§S#§ id and never restate or extend the spec.
+- **Test first.** For every behavior change, including small inline work, observe the test fail (RED), then pass (GREEN), then refactor. When no test fits, state the test-first exception in the Log. Take the runner from §testing.runner§ in §openspec/config.yaml§ when it is set, otherwise detect it from the project; never invent a runner.
+- **Work-unit commits.** Each task is one commit of about 400 authored lines; this is advisory, never a hard cap, and a coherent unit is not split. Tests and docs travel with the code. Work on a feature branch: create a branch before the first commit, keep user-only authorship (no co-author or tool attribution), and record the commit SHA in the task evidence. Commit the feature document with the work.
+- **Delivery.** There is no PR-size cap on this route. The 800-line budget belongs to the SDD preflight only. Delivery is the user's call: push, PR and merge are the user's decision, so report §Needs your decision§ and wait.
+- **Resume.** Read §SESSION_STATUS.md§, then §feature.md§, then §git status§ and §git diff§ before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task.
+- **Close.** Close only when every task, including main-spec update tasks, is done before close. In the closing commit, move the folder to §openspec/changes/archive/YYYY-MM-DD-{name}/§ together with §SESSION_STATUS.md§ when its Active change matches, then run §archon map --backfill§ and §archon map --check§; never use §sdd-archive§ for this route.
+
 ## SDD Route: Phase Order
 
-Applies to large work, and to any change that already has a §state.yaml§.
+Applies when Request Routing step 5 selects SDD.
 
 explore → propose → spec → design → tasks → apply → verify → judge → archive
 
@@ -151,7 +165,7 @@ Apply and verify are execution phases, but the orchestrator must still show the 
 
 ## Session Status (SESSION_STATUS.md) — MANDATORY
 
-On EVERY phase transition, the orchestrator MUST write a §SESSION_STATUS.md§ file at the repository root capturing the live session state, so work can resume without losing context if the agent is closed mid-session.
+On the SDD route, on EVERY phase transition, the orchestrator MUST write a §SESSION_STATUS.md§ file at the repository root capturing the live session state, so work can resume without losing context if the agent is closed mid-session.
 
 Rules:
 - One file per session, kept at the repo ROOT while the session is active.
@@ -159,6 +173,8 @@ Rules:
 - If the agent is closed unexpectedly, §SESSION_STATUS.md§ stays at the root. On the next session, READ it FIRST to restore context before doing anything else.
 - During §archive§, MOVE §SESSION_STATUS.md§ into the archived change folder as part of the staged archive commit, before the PR is opened (single-PR flow) or on the tracker branch before the tracker PR merges to §main§ (Feature Branch Chain flow), then remove it from the root.
 - Follow the §session-status-contract§ shared module for the exact format.
+- On the feature route, write a thin feature-route pointer instead of the SDD format: Active change, route (§feature§), feature document path, branch, and next step, with no task list and no phase history. The document path stays inside §openspec/changes/{active-change}/§; never read a document outside it when resuming.
+- On the feature route, the closing commit moves §SESSION_STATUS.md§ into the archived change folder only when its Active change matches the closed change.
 
 ## Commit Attribution (HARD RULE)
 
@@ -239,6 +255,7 @@ Each phase runs in its named §archon-<phase>§ subagent. The binding lives in
 const orchestratorStateManagement = `
 ## State Management
 Phase state tracked in: openspec/changes/{change-name}/state.yaml
+Feature-route state tracked in: openspec/changes/{change-name}/feature.md (no state.yaml)
 Session state tracked in: SESSION_STATUS.md (repo root, archived with the change)
 Transitions validated by harness-workflow skill
 `
