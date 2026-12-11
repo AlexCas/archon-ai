@@ -140,6 +140,8 @@ func TestTemplates_ContainSDDSessionPreflight(t *testing.T) {
 				"## Vague Request Guard (SDD route)",
 				"## Human Review Gate (SDD route)",
 				"## Request Routing",
+				archiveSinglePRLine,
+				archiveChainParagraph,
 				"¿Quieres ajustar algo en esta fase antes de continuar?",
 				"Ritmo",
 				"interactivo",
@@ -334,6 +336,7 @@ func TestTemplates_AgentsAndClaudeSharedSections(t *testing.T) {
 		"## Request Routing",
 		"## SDD Route: Phase Order",
 		"## Session Status (SESSION_STATUS.md) — MANDATORY",
+		archiveSessionStatusBullet,
 		"## Commit Attribution (HARD RULE)",
 	}
 	for _, section := range sharedSections {
