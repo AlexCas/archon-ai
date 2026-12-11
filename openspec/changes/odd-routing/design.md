@@ -29,7 +29,7 @@ Prose-and-tests change to `internal/initcmd/templates.go`. ODD prose lives only 
 8. Session Status — archive bullet takes HEAD's Q7 wording (1b).
 9. Commit Attribution — unchanged.
 
-Rules preamble: "Rules 2–9 apply on the SDD route." 1 Run Request Routing first. 2 Check harness-workflow before phase transitions; `archon route` optional. 3 (per-harness) delegate each phase to `archon-<phase>`; outside SDD, named reason only. 4–10 unchanged.
+Rules preamble: "Rules 2–9 apply on the SDD route." 1 Run Request Routing first. 2 Check harness-workflow before phase transitions; `archon route` optional. 3 (per-harness) delegate each phase to `archon-<phase>` (named-reason delegation lives in Request Routing step 6). 4–10 unchanged.
 
 ## Data Flow
 

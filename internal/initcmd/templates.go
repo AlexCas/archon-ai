@@ -186,7 +186,7 @@ const orchestratorRulesClaude = `## Rules
 Rule 1 applies to every request; rules 2–9 apply on the SDD route; rule 10 always applies.
 1. Run Request Routing first
 2. Check harness-workflow before any phase transition; §archon route§ is an optional helper (invoke the model classifier §skills/sdd-router§ only when it outputs §CLASSIFY§)
-3. You MUST delegate each phase by invoking its §archon-<phase>§ subagent via your delegation tool — never execute the phase inline on your own model; do not pass a per-call model parameter (the subagent's frontmatter model is the gate). Outside the SDD route, delegate only for a named reason (see Request Routing)
+3. You MUST delegate each phase by invoking its §archon-<phase>§ subagent via your delegation tool — never execute the phase inline on your own model; do not pass a per-call model parameter (the subagent's frontmatter model is the gate).
 4. Write/update SESSION_STATUS.md at the root on every phase transition
 5. After every phase that produces an editable artifact, run the Human Review Gate
 6. After verify, invoke harness-judge, which gates the §full§ track's judge phase on its own computed per-change risk tier (track + size), not an unconditional pass — an explicit §judge.enabled: false§ always wins over the tier; §bugfix§ and §fast§ never run judge
@@ -202,7 +202,7 @@ const orchestratorRulesOpencode = `## Rules
 Rule 1 applies to every request; rules 2–9 apply on the SDD route; rule 10 always applies.
 1. Run Request Routing first
 2. Check harness-workflow before any phase transition; §archon route§ is an optional helper (invoke the model classifier §skills/sdd-router§ only when it outputs §CLASSIFY§)
-3. You MUST delegate each phase by invoking its §archon-<phase>§ subagent via your delegation tool — never execute the phase inline on your own model (the subagent's configured model in opencode.json is the gate). Outside the SDD route, delegate only for a named reason (see Request Routing)
+3. You MUST delegate each phase by invoking its §archon-<phase>§ subagent via your delegation tool — never execute the phase inline on your own model (the subagent's configured model in opencode.json is the gate).
 4. Write/update SESSION_STATUS.md at the root on every phase transition
 5. After every phase that produces an editable artifact, run the Human Review Gate
 6. After verify, invoke harness-judge, which gates the §full§ track's judge phase on its own computed per-change risk tier (track + size), not an unconditional pass — an explicit §judge.enabled: false§ always wins over the tier; §bugfix§ and §fast§ never run judge
