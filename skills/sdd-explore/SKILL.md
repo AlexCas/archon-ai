@@ -113,9 +113,9 @@ deviation question. Look for signals:
 
 Report one of: `small`, `substantial`, or `unknown`.
 
-- `small` → the change is scoped, mechanical, and low-risk. This MAY lead the
-  orchestrator to suggest `track: fast` via the existing preflight deviation-question
-  pattern (one scoped question) — never auto-selected silently.
+- `small` → the change is scoped, mechanical, and low-risk. Per Request Routing,
+  small work is handled inline; `track: fast` is used only when the user explicitly
+  requests it — it is never suggested or auto-selected.
 - `substantial` → the change has real scope, risk, or design ambiguity. The track
   stays `full`; no `fast` suggestion is made.
 - If the size cannot be determined confidently (e.g. too early, insufficient
