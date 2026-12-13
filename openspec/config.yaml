@@ -3,10 +3,10 @@
 schema: spec-driven
 
 context: |
-  Tech stack: Concept / Framework — AI Agent Orchestration Harness for developers
-  Language: None detected (conceptual/framework project)
+  Tech stack: Go CLI — AI Agent Orchestration Harness for developers
+  Language: Go
   Architecture: Spec → Gherkin → TDD Implementation → Judge (mutation testing) → Verify pipeline
-  Testing: No test runner implemented yet — strict TDD disabled
+  Testing: go test ./... (strict TDD stays disabled; it is a user decision)
   Patterns: SDD workflow, Gentle AI skills orchestration, agent-interaction harness
   Repository: archon-ai — personal project by alexcasdev
 
@@ -29,28 +29,25 @@ rules:
     - Prefer small, verifiable increments for agent behavior
   apply:
     - Follow existing patterns in the codebase
-    tdd: false
-    test_command: ""
+    - Strict TDD is disabled; it is a user decision
+    - Run go test ./... after every change
   verify:
-    test_command: ""
-    build_command: ""
-    coverage_threshold: 0
+    - Run go build ./... and go vet ./...
+    - Run go test ./... with all packages passing
+    - No coverage threshold is enforced
   archive:
     - Warn before merging destructive deltas
 
 testing:
   strict_tdd: false
   reason: >
-    No test runner or test framework detected in the project tree.
-    This is a conceptual/framework project with no code files yet.
-    Strict TDD will be enabled automatically when a test runner is detected
-    (e.g. vitest, pytest, go test) after code implementation begins.
-    Run `sdd init` again to re-evaluate when tests are added.
-  runner: null
+    Strict TDD is a user decision and stays disabled until the user enables it.
+    A Go test runner is available (go test ./...).
+  runner: go test ./...
   layers:
     unit:
-      available: false
-      tool: null
+      available: true
+      tool: go test
     integration:
       available: false
       tool: null
@@ -58,15 +55,15 @@ testing:
       available: false
       tool: null
   coverage:
-    available: false
-    command: null
+    available: true
+    command: go test -cover ./...
   quality:
     linter:
-      available: false
-      command: null
+      available: true
+      command: go vet ./...
     type_checker:
-      available: false
-      command: null
+      available: true
+      command: go vet ./...
     formatter:
-      available: false
-      command: null
+      available: true
+      command: gofmt -l .

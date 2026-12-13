@@ -163,6 +163,12 @@ func scanArchive(fsys fs.FS, capNames map[string]bool) ([]Change, []Edge, error)
 func scanChangeDir(fsys fs.FS, dir, name string, capNames map[string]bool) (Change, []Edge, error) {
 	phase, status := readState(fsys, path.Join(dir, "state.yaml"))
 	c := Change{Name: name, Phase: phase, Status: status}
+	for _, doc := range []string{"proposal.md", "feature.md"} {
+		if fi, err := fs.Stat(fsys, path.Join(dir, doc)); err == nil && !fi.IsDir() {
+			c.Doc = doc
+			break
+		}
+	}
 
 	edges, err := scanEdges(fsys, dir, name, capNames)
 	if err != nil {

@@ -3,9 +3,12 @@ package initcmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -78,6 +81,47 @@ func TestSessionRecoveryScript_Execution(t *testing.T) {
 		}
 		if stdout != "" {
 			t.Errorf("stdout = %q, want empty output when there is nothing to resume", stdout)
+		}
+	})
+
+	t.Run("header is route-neutral and mentions feature document and git", func(t *testing.T) {
+		projectDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(projectDir, "SESSION_STATUS.md"), []byte("- **Active change**: my-feature\n"), 0o644); err != nil {
+			t.Fatalf("write SESSION_STATUS.md: %v", err)
+		}
+
+		stdout, code := run(t, projectDir)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+		firstLine, _, _ := strings.Cut(stdout, "\n")
+		if strings.Contains(firstLine, "SDD") {
+			t.Errorf("first line = %q, want a route-neutral header without SDD", firstLine)
+		}
+		for _, want := range []string{"feature document", "git status", "git diff"} {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("stdout = %q, want it to contain %q", stdout, want)
+			}
+		}
+	})
+
+	t.Run("status content is printed verbatim and never executed", func(t *testing.T) {
+		projectDir := t.TempDir()
+		sentinel := filepath.Join(projectDir, "pwned")
+		statusContent := "$(touch " + sentinel + ")\n"
+		if err := os.WriteFile(filepath.Join(projectDir, "SESSION_STATUS.md"), []byte(statusContent), 0o644); err != nil {
+			t.Fatalf("write SESSION_STATUS.md: %v", err)
+		}
+
+		stdout, code := run(t, projectDir)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+		if !strings.Contains(stdout, statusContent) {
+			t.Errorf("stdout = %q, want the status content printed verbatim", stdout)
+		}
+		if _, err := os.Stat(sentinel); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("sentinel stat err = %v, want fs.ErrNotExist (status content must never execute)", err)
 		}
 	})
 }

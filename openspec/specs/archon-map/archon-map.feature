@@ -1,6 +1,6 @@
-Feature: archon map CLI and Go module
-  The archon map command deterministically regenerates map.md, rewrites boundary-crossing
-  links on archive, guards integrity via --check, and supports one-shot backfill.
+Feature: map.md generation (slice 2 delta)
+  Change entries link proposal.md, else feature.md, else render unlinked, so feature-route
+  folders never produce dangling links.
 
   @happy
   Scenario: map.md index sections are generated
@@ -24,77 +24,21 @@ Feature: archon map CLI and Go module
     Then the active-changes index shows my-feature with phase=design and status=in_progress
 
   @happy
-  Scenario: Existing prose outside markers is preserved
-    Given openspec/map.md with authored prose before and after the managed region
+  Scenario: Feature-only active change links feature.md
+    Given changes/my-feature/ containing only feature.md
     When archon map is run
-    Then prose outside the markers is byte-identical to before
-    And only content inside the markers is replaced
+    Then the active-changes entry links changes/my-feature/feature.md with empty phase and status
+    And archon map --check exits zero
 
   @edge
-  Scenario: map.md created when absent
-    Given openspec/ exists but map.md does not
+  Scenario: Archived feature-route change links feature.md
+    Given changes/archive/2026-12-12-my-feature/ containing feature.md and no proposal.md
     When archon map is run
-    Then openspec/map.md is created
-    And it contains a managed region with the generated index and backlinks
+    Then the archive entry links changes/archive/2026-12-12-my-feature/feature.md
 
-  @happy
-  Scenario: Check passes when map.md is up to date
-    Given openspec/map.md freshly generated and no dangling relative links
-    When archon map --check is run
-    Then the command exits zero
-    And no errors are reported
-
-  @error
-  Scenario: Check fails on stale managed region
-    Given openspec/map.md whose managed region does not match a fresh generation
-    When archon map --check is run
-    Then the command exits non-zero
-    And the output identifies the stale managed region
-    And no files are modified
-
-  @error
-  Scenario: Check fails on dangling relative link
-    Given an openspec artifact containing a relative link to a file that does not exist
-    When archon map --check is run
-    Then the command exits non-zero
-    And the output identifies the dangling link and the source file
-    And no files are modified
-
-  @happy
-  Scenario: map.md link to change is updated after archive move
-    Given map.md containing a relative link to changes/my-feature/proposal.md
-    When sdd-archive moves my-feature to changes/archive/2026-07-22-my-feature/
-    Then map.md is updated to link to changes/archive/2026-07-22-my-feature/proposal.md
-    And no other links in map.md are modified
-
-  @happy
-  Scenario: Intra-change relative links to specs/ are rewritten after move
-    Given a change artifact containing a relative link ../../../specs/foo/spec.md
-    When the change is moved one directory deeper into the archive
-    Then the relative link is rewritten to ../../../../specs/foo/spec.md
-    And the link resolves to the same target file as before
-
-  @happy
-  Scenario: Wikilinks are not rewritten during archive
-    Given a change artifact containing [[harness-workflow]]
-    When the change is archived
-    Then the wikilink is not modified
-
-  @happy
-  Scenario: Backfill rewrites links in existing archived changes
-    Given archived changes containing relative links that cross the archive boundary
-    When archon map --backfill is run
-    Then all boundary-crossing relative links in archived changes are rewritten
-    And archon map --check passes after backfill completes
-
-  @happy
-  Scenario: Backfill is idempotent
-    Given archived changes already processed by a first --backfill run
-    When archon map --backfill is run a second time
-    Then no files are modified (output is identical to the prior run)
-
-  @edge
-  Scenario: Default run does not touch archived changes
-    Given archived changes with stale links
-    When archon map is run without --backfill
-    Then no archived change files are modified
+  @security @error
+  Scenario: Generated map never links a missing document
+    Given changes/empty-change/ with neither proposal.md nor feature.md
+    When archon map is run
+    Then the entry shows "empty-change" unlinked
+    And map.md MUST NOT contain a link to a missing file
