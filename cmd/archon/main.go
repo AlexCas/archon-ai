@@ -100,6 +100,10 @@ func newInitCmd(stdout, stderr io.Writer) *cobra.Command {
 		modelJudgeFlag   string
 		modelArchiveFlag string
 		modelLeaderFlag  string
+
+		modelExplorerFlag string
+		modelWriterFlag   string
+		modelVerifierFlag string
 	)
 
 	cmd := &cobra.Command{
@@ -147,6 +151,24 @@ func newInitCmd(stdout, stderr io.Writer) *cobra.Command {
 				modelFlags["judge"] = modelVerifyFlag
 			}
 
+			modelRoles := map[string]string{
+				"explorer": modelExplorerFlag,
+				"writer":   modelWriterFlag,
+				"verifier": modelVerifierFlag,
+			}
+			// Per-phase flags keep working; hint at the role flag when the user
+			// passed one explicitly (judge auto-mirroring verify never hints).
+			for _, p := range config.PhaseOrder {
+				if cmd.Flags().Changed("model-" + p) {
+					fmt.Fprintf(stderr, "hint: --model-%s is deprecated for ODD use; prefer --model-%s\n", p, config.PhaseRole(p))
+				}
+			}
+
+			for _, v := range modelRoles {
+				if w := config.Validate(v); w != "" {
+					fmt.Fprintln(stderr, w)
+				}
+			}
 			for _, v := range modelFlags {
 				if w := config.Validate(v); w != "" {
 					fmt.Fprintln(stderr, w)
@@ -173,6 +195,7 @@ func newInitCmd(stdout, stderr io.Writer) *cobra.Command {
 				EmbeddedFS:        skills.FS,
 				ModelDefault:      modelFlag,
 				ModelPhases:       modelFlags,
+				ModelRoles:        modelRoles,
 				ModelLeader:       modelLeaderFlag,
 				Playwright:        playwrightFlag,
 				Security:          securityFlag,
@@ -218,6 +241,9 @@ func newInitCmd(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringVar(&modelVerifyFlag, "model-verify", "", "Model for the verify phase")
 	cmd.Flags().StringVar(&modelJudgeFlag, "model-judge", "", "Model for the judge phase")
 	cmd.Flags().StringVar(&modelArchiveFlag, "model-archive", "", "Model for the archive phase")
+	cmd.Flags().StringVar(&modelExplorerFlag, "model-explorer", "", "Model for the explorer role worker")
+	cmd.Flags().StringVar(&modelWriterFlag, "model-writer", "", "Model for the writer role worker")
+	cmd.Flags().StringVar(&modelVerifierFlag, "model-verifier", "", "Model for the verifier role worker")
 	cmd.Flags().StringVar(&modelLeaderFlag, "leader", "", "Opencode leader model (provider/model-id) for the archon-leader primary agent")
 
 	return cmd

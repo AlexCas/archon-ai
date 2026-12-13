@@ -159,6 +159,16 @@ func newConfigListCmd(stdout, stderr io.Writer) *cobra.Command {
 				}
 			}
 
+			for _, role := range config.RoleOrder {
+				ref := cfg.Models.Roles[role]
+				if ref.FullID() != "" {
+					fmt.Fprintf(stdout, "models.roles.%s = %s\n", role, ref.FullID())
+				}
+				if ref.BaseURL != "" {
+					fmt.Fprintf(stdout, "models.roles.%s.base_url = %s\n", role, ref.BaseURL)
+				}
+			}
+
 			return nil
 		},
 	}
@@ -176,9 +186,26 @@ func baseURLRefForKey(cfg *config.Config, key string) (config.ModelRef, bool) {
 	case strings.HasPrefix(key, "models.phases.") && strings.HasSuffix(key, ".base_url"):
 		phase := strings.TrimSuffix(strings.TrimPrefix(key, "models.phases."), ".base_url")
 		return cfg.Models.Phases[phase], true
+	case strings.HasPrefix(key, "models.roles.") && strings.HasSuffix(key, ".base_url"):
+		role := strings.TrimSuffix(strings.TrimPrefix(key, "models.roles."), ".base_url")
+		return cfg.Models.Roles[role], true
 	default:
 		return config.ModelRef{}, false
 	}
+}
+
+// roleKey parses models.roles.<role>[.base_url]. isRole reports whether the key
+// is in the roles namespace; err is set when the role name is not valid.
+func roleKey(key string) (role string, baseURL, isRole bool, err error) {
+	rest, ok := strings.CutPrefix(key, "models.roles.")
+	if !ok {
+		return "", false, false, nil
+	}
+	role, baseURL = strings.CutSuffix(rest, ".base_url")
+	if !config.ValidRoles[role] {
+		return "", false, true, fmt.Errorf("unknown role %q (valid: %s)", role, strings.Join(config.RoleOrder, ", "))
+	}
+	return role, baseURL, true, nil
 }
 
 func parseBool(key, value string) (bool, error) {
@@ -241,6 +268,24 @@ func setConfigValue(cfg *config.Config, key, value string) error {
 		cfg.Security.Profile = value
 		return nil
 	default:
+		if role, isURL, ok, err := roleKey(key); ok {
+			if err != nil {
+				return err
+			}
+			if cfg.Models.Roles == nil {
+				cfg.Models.Roles = make(map[string]config.ModelRef)
+			}
+			ref := cfg.Models.Roles[role]
+			if isURL {
+				ref.BaseURL = value
+			} else {
+				base := ref.BaseURL
+				ref = config.ParseModelRef(value)
+				ref.BaseURL = base
+			}
+			cfg.Models.Roles[role] = ref
+			return nil
+		}
 		if strings.HasPrefix(key, "models.phases.") {
 			rest := strings.TrimPrefix(key, "models.phases.")
 			if phase, ok := strings.CutSuffix(rest, ".base_url"); ok {
@@ -268,7 +313,7 @@ func setConfigValue(cfg *config.Config, key, value string) error {
 			cfg.Models.Phases[phase] = ref
 			return nil
 		}
-		return fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
+		return fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
 	}
 }
 
@@ -295,6 +340,15 @@ func getConfigValue(cfg *config.Config, key string) (string, error) {
 	case "security.profile":
 		return cfg.Security.Profile, nil
 	default:
+		if role, isURL, ok, err := roleKey(key); ok {
+			if err != nil {
+				return "", err
+			}
+			if isURL {
+				return cfg.Models.Roles[role].BaseURL, nil
+			}
+			return cfg.Models.Roles[role].FullID(), nil
+		}
 		if strings.HasPrefix(key, "models.phases.") {
 			rest := strings.TrimPrefix(key, "models.phases.")
 			if phase, ok := strings.CutSuffix(rest, ".base_url"); ok {
@@ -309,6 +363,6 @@ func getConfigValue(cfg *config.Config, key string) (string, error) {
 			}
 			return cfg.Models.Phases[phase].FullID(), nil
 		}
-		return "", fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
+		return "", fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
 	}
 }

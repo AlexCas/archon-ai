@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/archon-ai/archon/internal/config"
 	"github.com/archon-ai/archon/internal/workflow"
 )
 
@@ -910,5 +911,67 @@ func TestWorkflowComplete_RejectsDoubleComplete(t *testing.T) {
 	}
 	if len(after.History) != 2 || after.Track != "" {
 		t.Errorf("state.yaml was modified by the rejected double-complete: before = %+v, after = %+v", before, after)
+	}
+}
+
+func initRolesProject(t *testing.T) string {
+	t.Helper()
+	origDir, _ := os.Getwd()
+	tmpDir := t.TempDir()
+	os.Chdir(tmpDir)
+	t.Cleanup(func() { os.Chdir(origDir) })
+	t.Setenv("HOME", filepath.Join(tmpDir, "home"))
+	os.MkdirAll(filepath.Join(tmpDir, "home"), 0o755)
+	os.MkdirAll(filepath.Join(tmpDir, ".claude"), 0o755)
+	return tmpDir
+}
+
+func TestInitCommand_RoleFlags(t *testing.T) {
+	dir := initRolesProject(t)
+	var stdout, stderr bytes.Buffer
+	root := newRootCmd(&stdout, &stderr)
+	root.SetArgs([]string{"init", "--agent", "claude", "--model-writer", "anthropic/claude-sonnet-5", "--model-apply", "anthropic/claude-opus-5"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("Execute: %v %s", err, stderr.String())
+	}
+	cfg := &config.Config{HomeDir: dir}
+	if err := cfg.Load(os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Models.Roles["writer"].FullID(); got != "anthropic/claude-sonnet-5" || len(cfg.Models.Roles) != 1 {
+		t.Errorf("roles = %+v", cfg.Models.Roles)
+	}
+	if got := cfg.Models.Phases["apply"].FullID(); got != "anthropic/claude-opus-5" {
+		t.Errorf("role flag overwrote phase: %q", got)
+	}
+	if !strings.Contains(stderr.String(), "--model-writer") {
+		t.Errorf("missing deprecation hint for --model-apply: %q", stderr.String())
+	}
+}
+
+func TestInitCommand_NoHintWithoutPhaseFlag(t *testing.T) {
+	initRolesProject(t)
+	var stdout, stderr bytes.Buffer
+	root := newRootCmd(&stdout, &stderr)
+	// judge auto-mirrors verify; role flag only: no hint expected.
+	root.SetArgs([]string{"init", "--agent", "claude", "--model-verifier", "claude-opus-4-8"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if strings.Contains(stderr.String(), "deprecated") {
+		t.Errorf("unexpected hint: %q", stderr.String())
+	}
+}
+
+func TestInitCommand_JudgeMirrorPrintsNoHint(t *testing.T) {
+	initRolesProject(t)
+	var stdout, stderr bytes.Buffer
+	root := newRootCmd(&stdout, &stderr)
+	root.SetArgs([]string{"init", "--agent", "claude", "--model-verify", "claude-opus-4-8"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if n := strings.Count(stderr.String(), "--model-verifier"); n != 1 {
+		t.Errorf("hint count = %d, want 1 (judge mirror must not hint): %q", n, stderr.String())
 	}
 }

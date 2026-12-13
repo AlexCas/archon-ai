@@ -24,6 +24,7 @@ type Options struct {
 	ModelDefault string
 	ModelLeader  string
 	ModelPhases  map[string]string
+	ModelRoles   map[string]string
 	// Playwright enables generation and execution of Playwright E2E tests.
 	Playwright bool
 	// Security enables the security-baseline gate across the SDD phases.
@@ -85,7 +86,7 @@ func Run(opts Options) (*Result, error) {
 	projectSkillsDir := res.ProjectSkillsDir
 	extracted := res.Extracted
 
-	cfg := buildConfig(agentName, extracted, res.Inventory, opts.ModelDefault, opts.ModelLeader, opts.ModelPhases, opts.Playwright, opts.Security)
+	cfg := buildConfig(agentName, extracted, res.Inventory, opts.ModelDefault, opts.ModelLeader, opts.ModelPhases, opts.ModelRoles, opts.Playwright, opts.Security)
 	cfg.HomeDir = opts.ProjectDir
 	if err := cfg.Save(); err != nil {
 		return nil, fmt.Errorf("save config: %w", err)
@@ -241,7 +242,7 @@ func createSymlinks(globalDir, projectDir string, skills []string) error {
 	return nil
 }
 
-func buildConfig(agentName string, extracted []string, inventory []config.SkillInventory, modelDefault string, modelLeader string, modelPhases map[string]string, playwright bool, security bool) *config.Config {
+func buildConfig(agentName string, extracted []string, inventory []config.SkillInventory, modelDefault string, modelLeader string, modelPhases map[string]string, modelRoles map[string]string, playwright bool, security bool) *config.Config {
 	var phases map[string]config.ModelRef
 	for k, v := range modelPhases {
 		if v != "" {
@@ -249,6 +250,16 @@ func buildConfig(agentName string, extracted []string, inventory []config.SkillI
 				phases = make(map[string]config.ModelRef)
 			}
 			phases[k] = config.ParseModelRef(v)
+		}
+	}
+
+	var roles map[string]config.ModelRef
+	for k, v := range modelRoles {
+		if v != "" && config.ValidRoles[k] {
+			if roles == nil {
+				roles = make(map[string]config.ModelRef)
+			}
+			roles[k] = config.ParseModelRef(v)
 		}
 	}
 
@@ -273,6 +284,7 @@ func buildConfig(agentName string, extracted []string, inventory []config.SkillI
 			Default: config.ParseModelRef(modelDefault),
 			Leader:  config.ParseModelRef(modelLeader),
 			Phases:  phases,
+			Roles:   roles,
 		},
 		SkillInventory: inventory,
 	}
