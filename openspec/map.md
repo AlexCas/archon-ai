@@ -8,7 +8,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 
 <!-- MAP:START -->
 ## Capabilities
-- [[archon-map]] — The `archon-map` capability is a deterministic Go module (`internal/mapgen`) and `archon map` CLI subcommand that regenerates `openspec/map.md` (capabilities index + materialized backlink map), rewrites boundary-crossing relative links on archive, offers a `--check` guard, and supports a one-shot `--backfill` mode for existing archived changes.
+- [[archon-map]]
 - [[claude-phase-subagents]]
 - [[cli-installer]] — The `archon` CLI bootstraps the SDD harness into any project by extracting 21 embedded gentle-ai skills and scaffolding per-project config, agent instructions, and rollback tracking.
 - [[harness-bugfix-track]] — Defines an abbreviated SDD track for bug fixes. A change may declare `track: bugfix` in its `state.yaml`, selecting a 5-phase sequence (explore → spec → apply → verify → archive) with no judge phase and a minimal three-section scoped spec, instead of the full 9-phase track. The `track` field is back-compatible: absent means `full`.
@@ -16,14 +16,15 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[harness-fast-track]] — Abbreviated SDD track for small, well-understood feature work: `track: fast` selects explore → spec → apply → verify → archive, no judge — sibling to [[harness-bugfix-track]], but for features, so `spec` stays a full Gherkin spec. Entry is suggestion-only: `sdd-explore` classifies size and the orchestrator asks one scoped question; `fast` is never auto-selected silently. Scenarios live in `harness-fast-track.feature` beside this file.
 - [[harness-init]]
 - [[harness-judge]]
-- [[harness-session-status]] — Provide a single per-session resume point so an SDD session can continue without losing context after the agent is closed.
+- [[harness-session-status]]
 - [[harness-testing]] — Author use cases as formal Gherkin, detect web projects, and generate/execute Playwright E2E tests from those use cases when enabled.
 - [[harness-update]] — Provide a safe, version-aware `archon update` that refreshes installed skills from the embedded set without rewriting the orchestrator template or resetting user config.
 - [[harness-workflow]]
 - [[local-model-router]] — Specify the behavior of the hybrid phase-dispatch router: a deterministic code pre-router (`archon route`) plus a model classifier (`skills/sdd-router/SKILL.md`) that together resolve which SDD phase to target from a natural-language user message. This spec is the contract the verify phase tests against.
 - [[model-effort-variants]] — Let users pick an effort/reasoning level for reasoning-capable models in the TUI Models picker, persist it on `config.ModelRef.Effort`, and write it to `opencode.json` as the per-agent `variant` field — without any opencode plugin, variants cache, or embedded-asset subsystem (availability is derived from the existing `opencode.Model.Reasoning` flag).
 - [[model-ref]] — Define a structured `provider + model` representation (`ModelRef`) that replaces flat model strings in `config.ModelConfig`, with a `FullID()` accessor and back-compatible YAML (un)marshalling so existing flat-string `config.yaml` files load and re-save byte-identical until the user re-picks a model.
-- [[odd-routing]] — The ODD front door of the generated leader prompt (`CLAUDE.md` / `AGENTS.md`, rendered by `archon init`): authorize first, ask only for genuine decisions, classify size by understanding/risk/resumability, run small work inline, send large work down the existing SDD route, and delegate only for a named reason. Prose-only; no Go runtime change.
+- [[odd-feature-route]] — The default execution contract for large, non-high-risk work chosen by [[odd-routing]]: one git-tracked feature document holding the user's spec verbatim, test-first tasks, advisory work-unit commits, resume from `SESSION_STATUS.md` plus git, and a close that archives the folder. No `state.yaml`, phases, or per-artifact gates. Prose rendered by `archon init` into `CLAUDE.md` and `AGENTS.md`.
+- [[odd-routing]] — The ODD front door of the generated leader prompt (`CLAUDE.md` / `AGENTS.md`, rendered by `archon init`): authorize first, ask only for genuine decisions, classify size by understanding/risk/resumability, run small work inline, send large work to the [[odd-feature-route]] by default with SDD as a bounded fallback, and delegate only for a named reason. Prose-only; no Go runtime change.
 - [[opencode-model-cache]] — Define a structured reader for opencode's provider-keyed cache (`~/.cache/opencode/models.json`) that preserves the provider, degrades gracefully when the cache is absent, and serves as the primary catalog source in `ResolveModels` with the existing `opencode models` shell-out retained as a fallback (PR #45 preserved, not reverted).
 - [[opencode-phase-writers]] — For an opencode project, `archon init` and the TUI save path MUST write one `archon-<phase>` subagent into `opencode.json` per resolvable SDD phase, each carrying its resolved per-phase model as a `provider/model` FullID, alongside the existing `archon-leader`. Resolution reuses `config.ResolvePhaseModels`, so the opencode subagents agree with the AGENTS.md "Phase Models" advisory. The leader's shape and behavior are unchanged.
 - [[opencode-provider-catalog]] — Provide provider/model query helpers over the opencode cache (`internal/opencode`) so the TUI (Slice 3b) can build a provider→model picker: which providers are usable for SDD and which of their models support tool_call. Additive, pure, deterministic. No UI behavior change in this slice.
@@ -45,10 +46,11 @@ this preamble is authored prose and is preserved across every regeneration. See
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
-| [odd-execution](changes/odd-execution/proposal.md) | verify | in_progress |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
+### 2026-12-13
+- [odd-execution](changes/archive/2026-12-13-odd-execution/proposal.md)
 ### 2026-12-10
 - [odd-routing](changes/archive/2026-12-10-odd-routing/proposal.md)
 ### 2026-10-28
@@ -112,6 +114,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[harness-session-status]] ← odd-execution
 - [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
 - [[local-model-router]] ← local-model-router, odd-routing
+- [[odd-feature-route]] ← odd-execution
 - [[odd-routing]] ← odd-execution, odd-routing
 - [[openspec-convention]] ← obsidian-vault-specs
 - [[sdd-archive]] ← obsidian-vault-specs
