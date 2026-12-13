@@ -46,6 +46,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
+| [odd-agents](changes/odd-agents/proposal.md) | apply | in_progress |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
@@ -106,6 +107,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 
 ## Backlinks
 - [[archon-map]] ← obsidian-vault-specs, odd-execution
+- [[claude-phase-subagents]] ← odd-agents
 - [[harness-bugfix-track]] ← odd-routing, proportional-phase-gating, streamline-harness
 - [[harness-commits]] ← odd-execution
 - [[harness-fast-track]] ← odd-routing, proportional-phase-gating
@@ -114,11 +116,14 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[harness-session-status]] ← odd-execution
 - [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
 - [[local-model-router]] ← local-model-router, odd-routing
-- [[odd-feature-route]] ← odd-execution
-- [[odd-routing]] ← odd-execution, odd-routing
+- [[model-ref]] ← odd-agents
+- [[odd-feature-route]] ← odd-agents, odd-execution
+- [[odd-routing]] ← odd-agents, odd-execution, odd-routing
+- [[opencode-phase-writers]] ← odd-agents
 - [[openspec-convention]] ← obsidian-vault-specs
 - [[sdd-archive]] ← obsidian-vault-specs
 - [[sdd-init]] ← obsidian-vault-specs
 - [[sdd-phase-skills]] ← obsidian-vault-specs, streamline-harness
 - [[spec-vault]] ← obsidian-vault-specs
+- [[tui-model-picker]] ← odd-agents
 <!-- MAP:END -->
