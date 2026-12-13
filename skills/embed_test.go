@@ -2,6 +2,7 @@ package skills
 
 import (
 	"io/fs"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +63,25 @@ func TestFS_SKILLMdAccessible(t *testing.T) {
 
 	if len(data) == 0 {
 		t.Errorf("SKILL.md for %s is empty", firstSkill)
+	}
+}
+
+func TestWorkUnitCommitsSkill_FeatureRouteRelationship(t *testing.T) {
+	data, err := fs.ReadFile(FS, "work-unit-commits/SKILL.md")
+	if err != nil {
+		t.Fatalf("ReadFile(work-unit-commits/SKILL.md) error = %v", err)
+	}
+	content := string(data)
+
+	for _, want := range []string{
+		"## Feature Route Relationship",
+		"about 400 authored lines",
+		"advisory",
+		"per commit",
+		"per PR",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("work-unit-commits/SKILL.md missing %q", want)
+		}
 	}
 }
