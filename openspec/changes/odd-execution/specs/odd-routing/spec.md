@@ -66,7 +66,7 @@ by default (`openspec/changes/{name}/feature.md`, no `state.yaml`, no phases). L
 MUST take the existing SDD route (phases, preflight including the 800-line PR review
 budget, Vague Request Guard, Human Review Gate) only when: (i) the change already has a
 `state.yaml`; (ii) the user explicitly asks for SDD; or (iii) the work is high-risk
-(security, permissions, data loss, shared contracts), until native RDD lands. A change
+(security, permissions, data loss, shared contracts). A change
 with `state.yaml` MUST stay on SDD; a folder with only `feature.md` is on the feature
 route. `archon route` MAY be used as a helper but MUST NOT be required before acting.
 `track: fast` MUST be used only on explicit user request.

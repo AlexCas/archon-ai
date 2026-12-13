@@ -397,6 +397,7 @@ func TestSessionStatusFeaturePointer(t *testing.T) {
 		}},
 		{"FeatureRouteArchive", []string{"On the feature route, the closing commit moves `SESSION_STATUS.md`"}},
 		{"ArchiveOnlyIfMatches", []string{"only when its Active change matches"}},
+		{"PointerRefreshTiming", []string{"pointer MUST be refreshed whenever the next step changes"}},
 		{"SDDBulletUnchanged", []string{archiveSessionStatusBullet, "On the SDD route"}},
 	}
 	for _, h := range oddHarnesses {

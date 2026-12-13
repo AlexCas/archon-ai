@@ -102,7 +102,8 @@ SDD format above. It carries only:
 - `Next step` — the next unfinished task id from the feature document.
 
 No task list and no phase history: the feature document is the single source of
-truth for tasks and progress, and the pointer never duplicates it.
+truth for tasks and progress, and the pointer never duplicates it. The pointer MUST be
+refreshed whenever the next step changes.
 
 ```markdown
 # Session Status
