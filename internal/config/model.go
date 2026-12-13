@@ -119,6 +119,9 @@ type ModelConfig struct {
 	Default ModelRef            `yaml:"default,omitempty"`
 	Leader  ModelRef            `yaml:"leader,omitempty"`
 	Phases  map[string]ModelRef `yaml:"phases,omitempty"`
+	// Roles holds per-role worker models (explorer, writer, verifier). Omitted
+	// from the YAML while empty so phase-only configs stay byte-identical.
+	Roles map[string]ModelRef `yaml:"roles,omitempty"`
 }
 
 // HasAny reports whether any ref carries a model id OR a base_url. It is the
@@ -132,6 +135,11 @@ func (mc ModelConfig) HasAny() bool {
 		return true
 	}
 	for _, r := range mc.Phases {
+		if r.FullID() != "" || r.BaseURL != "" {
+			return true
+		}
+	}
+	for _, r := range mc.Roles {
 		if r.FullID() != "" || r.BaseURL != "" {
 			return true
 		}
@@ -222,6 +230,55 @@ var ValidPhases = map[string]bool{
 // (rather than a map) gives deterministic, byte-identical output across runs.
 var PhaseOrder = []string{"explore", "propose", "spec", "design", "tasks", "apply", "verify", "judge", "archive"}
 
+// RoleOrder is the canonical role order; iterate it for deterministic output.
+var RoleOrder = []string{"explorer", "writer", "verifier"}
+
+// ValidRoles is the set of accepted role names.
+var ValidRoles = map[string]bool{"explorer": true, "writer": true, "verifier": true}
+
+var phaseRoles = map[string]string{
+	"explore": "explorer",
+	"propose": "writer", "spec": "writer", "design": "writer", "tasks": "writer", "apply": "writer", "archive": "writer",
+	"verify": "verifier", "judge": "verifier",
+}
+
+var roleAnchors = map[string]string{"explorer": "explore", "writer": "apply", "verifier": "verify"}
+
+// PhaseRole returns the role a phase belongs to ("" for an unknown phase).
+func PhaseRole(phase string) string { return phaseRoles[phase] }
+
+// RoleAnchor returns the phase whose model a role falls back to.
+func RoleAnchor(role string) string { return roleAnchors[role] }
+
+// RoleModel is a role paired with its resolved model.
+type RoleModel struct {
+	Role     string
+	Model    string // resolved FullID
+	Provider string
+	Effort   string
+	BaseURL  string
+}
+
+// ResolveRoleModels resolves each role in RoleOrder as roles[r] -> phases[anchor(r)]
+// -> default, omitting roles where none yields a model. Unknown role keys are ignored.
+func ResolveRoleModels(mc ModelConfig) []RoleModel {
+	var out []RoleModel
+	for _, r := range RoleOrder {
+		var ref ModelRef
+		for _, c := range []ModelRef{mc.Roles[r], mc.Phases[roleAnchors[r]], mc.Default} {
+			if c.Model != "" {
+				ref = c
+				break
+			}
+		}
+		if ref.Model == "" {
+			continue
+		}
+		out = append(out, RoleModel{Role: r, Model: ref.FullID(), Provider: ref.Provider, Effort: ref.Effort, BaseURL: ref.BaseURL})
+	}
+	return out
+}
+
 // claudeFamilies are the Claude model family aliases the delegation tool
 // accepts. NormalizeModel collapses display strings and full IDs down to one
 // of these.
@@ -303,14 +360,17 @@ func NormalizeModel(s string) (id string, ok bool) {
 }
 
 // ResolvePhaseModels returns phase->model pairs in canonical PhaseOrder. For each
-// phase it prefers the explicit Phases entry, falls back to Default, and omits the
+// phase it prefers the explicit Phases entry, falls back to the phase's role entry, then Default, and omits the
 // phase when neither yields a model. The emitted Model is ref.FullID():
 // "<provider>/<model>" when a provider is present, else the bare alias.
 func ResolvePhaseModels(mc ModelConfig) []PhaseModel {
 	var out []PhaseModel
 	for _, p := range PhaseOrder {
-		ref, ok := mc.Phases[p]
-		if !ok || ref.Model == "" {
+		ref := mc.Phases[p]
+		if ref.Model == "" {
+			ref = mc.Roles[phaseRoles[p]]
+		}
+		if ref.Model == "" {
 			ref = mc.Default
 		}
 		if ref.Model == "" {
