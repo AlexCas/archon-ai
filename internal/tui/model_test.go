@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -789,4 +790,48 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// TUI save renders the Workers block and emits worker agents like `archon init`.
+func TestSaveConfig_WritesOpencodeWorkersAndBlock(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{
+		HomeDir:    dir,
+		Agent:      "opencode",
+		Version:    "1.0.0",
+		SkillCount: 10,
+		Models: config.ModelConfig{
+			Roles: map[string]config.ModelRef{"verifier": config.ParseModelRef("anthropic/claude-opus-4-8")},
+		},
+	}
+	m := NewModel(cfg, dir)
+	if result := m.saveConfig()(); result != nil {
+		if err, ok := result.(error); ok {
+			t.Fatalf("saveConfig() error: %v", err)
+		}
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dir, "opencode.json"))
+	if err != nil {
+		t.Fatalf("opencode.json not written: %v", err)
+	}
+	var doc struct {
+		Agent map[string]map[string]any `json:"agent"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Agent["archon-verifier"]["model"]; got != "anthropic/claude-opus-4-8" {
+		t.Errorf("archon-verifier model = %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".opencode", "archon", "verifier.md")); err != nil {
+		t.Errorf("verifier prompt file missing: %v", err)
+	}
+	md, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(md), "`archon-verifier`): anthropic/claude-opus-4-8") {
+		t.Errorf("AGENTS.md missing Workers line:\n%s", md)
+	}
 }
