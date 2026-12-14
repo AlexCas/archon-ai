@@ -868,3 +868,230 @@ func TestMergeOpencodeAgent_ProviderBlock_IdempotentAndSorted(t *testing.T) {
 		t.Errorf("provider keys not in lexicographic order: \"aaa\" at %d, \"zzz\" at %d", aaaIdx, zzzIdx)
 	}
 }
+
+// --- ODD role workers (odd-agents 3b) ---
+
+func workerAgentFrom(t *testing.T, doc map[string]any, role string) map[string]any {
+	t.Helper()
+	agents, _ := doc["agent"].(map[string]any)
+	a, ok := agents["archon-"+role].(map[string]any)
+	if !ok {
+		t.Fatalf("agent.archon-%s missing: %v", role, agents)
+	}
+	return a
+}
+
+func opencodeWorkerModels() config.ModelConfig {
+	return config.ModelConfig{Default: config.ParseModelRef("anthropic/claude-sonnet-5")}
+}
+
+func TestMergeOpencodeAgent_WritesWorkersAndPromptFiles(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := mergeOpencodeAgent(dir, opencodeWorkerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	doc := readOpencodeDoc(t, dir)
+	for _, role := range config.RoleOrder {
+		a := workerAgentFrom(t, doc, role)
+		if a["mode"] != "subagent" || a["hidden"] != true || a["model"] != "anthropic/claude-sonnet-5" {
+			t.Errorf("%s: bad fixed fields %v", role, a)
+		}
+		if a["description"] != "Archon "+role+" worker" {
+			t.Errorf("%s: description = %v", role, a["description"])
+		}
+		wantPrompt := "{file:./.opencode/archon/" + role + ".md}"
+		if a["prompt"] != wantPrompt {
+			t.Errorf("%s: prompt = %v, want %s", role, a["prompt"], wantPrompt)
+		}
+		if strings.Contains(a["prompt"].(string), "AGENTS.md") {
+			t.Errorf("%s: worker prompt must not reference AGENTS.md", role)
+		}
+		body, err := os.ReadFile(filepath.Join(dir, ".opencode", "archon", role+".md"))
+		if err != nil {
+			t.Fatalf("%s: prompt file: %v", role, err)
+		}
+		if string(body) != workerBody(role) {
+			t.Errorf("%s: prompt file differs from shared body", role)
+		}
+	}
+	// phase agents keep the AGENTS.md prompt
+	if p := phaseAgentFrom(t, doc, "spec")["prompt"]; p != "{file:./AGENTS.md}" {
+		t.Errorf("phase prompt changed: %v", p)
+	}
+}
+
+func TestMergeOpencodeAgent_WorkerPermissionsGolden(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := mergeOpencodeAgent(dir, opencodeWorkerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, "opencode.json"))
+	want := map[string]string{
+		"explorer": `"permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "task": "deny"
+      }`,
+		"verifier": `"permission": {
+        "edit": "deny",
+        "bash": "allow",
+        "task": "deny"
+      }`,
+		"writer": `"permission": {
+        "edit": "allow",
+        "bash": "allow",
+        "task": "deny"
+      }`,
+	}
+	for role, frag := range want {
+		if !strings.Contains(string(data), frag) {
+			t.Errorf("%s: permission fragment missing:\n%s", role, frag)
+		}
+	}
+	// field order: prompt before permission, after description
+	var doc struct {
+		Agent map[string]json.RawMessage `json:"agent"`
+	}
+	_ = json.Unmarshal(data, &doc)
+	raw := string(doc.Agent["archon-writer"])
+	order := []string{`"mode"`, `"hidden"`, `"model"`, `"description"`, `"prompt"`, `"permission"`}
+	last := -1
+	for _, k := range order {
+		i := strings.Index(raw, k)
+		if i <= last {
+			t.Errorf("field %s out of order in %s", k, raw)
+		}
+		last = i
+	}
+}
+
+// An unparseable opencode.json aborts before any prompt file is written, so
+// a failed merge leaves no stray worker files behind.
+func TestMergeOpencodeAgent_BadJSONWritesNoPromptFiles(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "opencode.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mergeOpencodeAgent(dir, opencodeWorkerModels(), io.Discard); err == nil {
+		t.Fatal("expected parse error")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".opencode", "archon")); err == nil {
+		t.Error("prompt files must not be written when the merge aborts")
+	}
+}
+
+func TestMergeOpencodeAgent_RoleBaseURLJoinsProvider(t *testing.T) {
+	dir := t.TempDir()
+	m := config.ModelConfig{Roles: map[string]config.ModelRef{
+		"writer": {Provider: "ollama", Model: "qwen3", BaseURL: "http://localhost:11434"},
+	}}
+	if _, err := mergeOpencodeAgent(dir, m, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	block := providerBlockFrom(t, readOpencodeDoc(t, dir), "ollama")
+	opts := block["options"].(map[string]any)
+	if opts["baseURL"] != "http://localhost:11434" {
+		t.Errorf("baseURL = %v", opts["baseURL"])
+	}
+}
+
+func TestMergeOpencodeAgent_RolesOnlyAndPhaseFallback(t *testing.T) {
+	dir := t.TempDir()
+	m := config.ModelConfig{Roles: map[string]config.ModelRef{"verifier": config.ParseModelRef("anthropic/claude-opus-5")}}
+	written, err := mergeOpencodeAgent(dir, m, io.Discard)
+	if err != nil || written == "" {
+		t.Fatalf("roles-only config must write: %q %v", written, err)
+	}
+	doc := readOpencodeDoc(t, dir)
+	if got := phaseAgentFrom(t, doc, "verify")["model"]; got != "anthropic/claude-opus-5" {
+		t.Errorf("verify phase should fall back to role model, got %v", got)
+	}
+	if got := phaseAgentFrom(t, doc, "judge")["model"]; got != "anthropic/claude-opus-5" {
+		t.Errorf("judge phase should fall back to role model, got %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".opencode", "archon", "writer.md")); err == nil {
+		t.Error("unresolved writer must not get a prompt file")
+	}
+}
+
+func TestMergeOpencodeAgent_LeaderNeverFeedsWorkers(t *testing.T) {
+	dir := t.TempDir()
+	m := config.ModelConfig{Leader: config.ParseModelRef(testLeaderModel)}
+	if _, err := mergeOpencodeAgent(dir, m, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	agents := readOpencodeDoc(t, dir)["agent"].(map[string]any)
+	for _, role := range config.RoleOrder {
+		if _, ok := agents["archon-"+role]; ok {
+			t.Errorf("leader must not feed worker %s", role)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".opencode", "archon")); err == nil {
+		t.Error("no prompt dir expected when no role resolves")
+	}
+}
+
+func TestMergeOpencodeAgent_WorkersIdempotentAndPreserveUserAgents(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"agent":{"archon-reviewer":{"mode":"subagent"},"my-writer":{"mode":"subagent"}}}`
+	if err := os.WriteFile(filepath.Join(dir, "opencode.json"), []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mergeOpencodeAgent(dir, opencodeWorkerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := os.ReadFile(filepath.Join(dir, "opencode.json"))
+	firstPrompt, _ := os.ReadFile(filepath.Join(dir, ".opencode", "archon", "writer.md"))
+	if _, err := mergeOpencodeAgent(dir, opencodeWorkerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := os.ReadFile(filepath.Join(dir, "opencode.json"))
+	secondPrompt, _ := os.ReadFile(filepath.Join(dir, ".opencode", "archon", "writer.md"))
+	if !bytes.Equal(first, second) || !bytes.Equal(firstPrompt, secondPrompt) {
+		t.Error("re-run not byte-identical")
+	}
+	agents := readOpencodeDoc(t, dir)["agent"].(map[string]any)
+	for _, k := range []string{"archon-reviewer", "my-writer"} {
+		if agents[k].(map[string]any)["mode"] != "subagent" || len(agents[k].(map[string]any)) != 1 {
+			t.Errorf("user agent %s modified: %v", k, agents[k])
+		}
+	}
+}
+
+func TestOpencodeWorkerPromptPaths(t *testing.T) {
+	m := config.ModelConfig{Roles: map[string]config.ModelRef{"../evil": config.ParseModelRef("a/b")}, Default: config.ParseModelRef("anthropic/x")}
+	got := opencodeWorkerPromptPaths("/p", config.ResolveRoleModels(m))
+	want := []string{"/p/.opencode/archon/explorer.md", "/p/.opencode/archon/writer.md", "/p/.opencode/archon/verifier.md"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("paths = %v, want %v", got, want)
+	}
+}
+
+func TestRun_OpencodeRegistersWorkerPromptsForRollback(t *testing.T) {
+	tmpDir := t.TempDir()
+	homeDir := filepath.Join(tmpDir, "home")
+	projectDir := filepath.Join(tmpDir, "project")
+	for _, d := range []string{homeDir, projectDir, filepath.Join(projectDir, ".opencode")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	embeddedFS := fstest.MapFS{"sdd-init/SKILL.md": &fstest.MapFile{Data: []byte("---\nname: sdd-init\n---\n# Init")}}
+	if _, err := Run(Options{HomeDir: homeDir, ProjectDir: projectDir, Agent: "opencode", ModelDefault: "anthropic/claude-sonnet-5", EmbeddedFS: embeddedFS}); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := config.LoadManifest(projectDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range config.RoleOrder {
+		p := filepath.Join(projectDir, ".opencode", "archon", role+".md")
+		found := false
+		for _, c := range manifest.CreatedPaths {
+			found = found || c == p
+		}
+		if !found {
+			t.Errorf("%s not registered for rollback", p)
+		}
+	}
+}

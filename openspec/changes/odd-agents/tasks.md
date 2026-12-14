@@ -61,8 +61,8 @@ Branch `feature/odd-agents-3b-writers` from 3a.
 
 ## Phase 4: 3b commit 2 `feat(initcmd): opencode role workers and prompt files` (~250)
 
-- [ ] 4.1 RED `internal/initcmd/opencode_mode_test.go`: workers merged with prompt files `.opencode/archon/<role>.md` written before `opencode.json`; permissions `{edit,bash,task}` golden (explorer deny/deny/deny, verifier deny/allow/deny, writer allow/allow/deny); prompt never references `AGENTS.md`; role `base_url` joins provider block; no-op when nothing configured; roles-only config still writes; phases-set empty-leader still writes; non-opencode agent writes nothing; leader model never feeds phases; phase falls back to role model; re-run byte-identical, user agents (incl. worker-like names) preserved.
-- [ ] 4.2 GREEN `internal/initcmd/opencode_mode.go`: worker struct, prompt files, provider refs, no-op condition, `opencodeWorkerPromptPaths(dir, roles)`; keep `MergeOpencodeAgent` signature. GREEN `workers.go`: OpenCode permissions.
+- [x] 4.1 RED `internal/initcmd/opencode_mode_test.go`: workers merged with prompt files `.opencode/archon/<role>.md` written before `opencode.json`; permissions `{edit,bash,task}` golden (explorer deny/deny/deny, verifier deny/allow/deny, writer allow/allow/deny); prompt never references `AGENTS.md`; role `base_url` joins provider block; no-op when nothing configured; roles-only config still writes; phases-set empty-leader still writes; non-opencode agent writes nothing; leader model never feeds phases; phase falls back to role model; re-run byte-identical, user agents (incl. worker-like names) preserved.
+- [x] 4.2 GREEN `internal/initcmd/opencode_mode.go`: worker struct, prompt files, provider refs, no-op condition, `opencodeWorkerPromptPaths(dir, roles)`; keep `MergeOpencodeAgent` signature. GREEN `workers.go`: OpenCode permissions.
 
 ## Phase 5: 3b commit 3 `feat(initcmd): workers prose block and named-reason workers` (~125)
 

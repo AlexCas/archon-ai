@@ -110,6 +110,7 @@ func Run(opts Options) (*Result, error) {
 		if mergedPath != "" {
 			rollback.CreatedPaths = append(rollback.CreatedPaths, mergedPath)
 		}
+		rollback.CreatedPaths = append(rollback.CreatedPaths, opencodeWorkerPromptPaths(opts.ProjectDir, config.ResolveRoleModels(cfg.Models))...)
 	}
 
 	// Write one .claude/agents/archon-<phase>.md per resolvable phase for
