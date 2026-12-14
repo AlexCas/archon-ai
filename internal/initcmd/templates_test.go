@@ -669,3 +669,98 @@ func TestTemplates_AgentsDelegationRuleNamesSubagent(t *testing.T) {
 		t.Error("AGENTS.md delegation rule does not name archon-<phase> as the delegation target")
 	}
 }
+
+// --- ODD workers prose (odd-agents 3b) ---
+
+func workersTestData() TemplateData {
+	return TemplateData{
+		Agent: "test-agent", HarnessVersion: "1.0.0", SkillCount: 10,
+		PhaseModels: []config.PhaseModel{{Phase: "judge", Model: "anthropic/claude-opus-4-8"}},
+		RoleModels: []config.RoleModel{
+			{Role: "explorer", Model: "anthropic/claude-haiku-4-5"},
+			{Role: "writer", Model: "anthropic/claude-sonnet-5"},
+			{Role: "verifier", Model: "anthropic/claude-opus-5"},
+		},
+	}
+}
+
+func workersSection(t *testing.T, content string) string {
+	t.Helper()
+	i := strings.Index(content, "## Workers")
+	if i < 0 {
+		t.Fatal("missing ## Workers block")
+	}
+	rest := content[i+len("## Workers"):]
+	if j := strings.Index(rest, "\n## "); j >= 0 {
+		return content[i : i+len("## Workers")+j]
+	}
+	return content[i:]
+}
+
+func TestWorkersBlock_ListsRolesIdenticallyOnBothHarnesses(t *testing.T) {
+	var blocks []string
+	for _, h := range oddHarnesses {
+		content, err := h.render(workersTestData())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Index(content, "## Phase Models") > strings.Index(content, "## Workers") {
+			t.Errorf("%s: Workers must follow Phase Models", h.name)
+		}
+		if !strings.Contains(content, "- judge: anthropic/claude-opus-4-8") {
+			t.Errorf("%s: Phase Models must still list judge", h.name)
+		}
+		b := workersSection(t, content)
+		for _, want := range []string{
+			"`archon-explorer`): anthropic/claude-haiku-4-5",
+			"`archon-writer`): anthropic/claude-sonnet-5",
+			"`archon-verifier`): anthropic/claude-opus-5",
+			"do not pass a per-call model",
+			"SDD phases keep the per-phase models",
+		} {
+			if !strings.Contains(b, want) {
+				t.Errorf("%s: Workers block missing %q", h.name, want)
+			}
+		}
+		blocks = append(blocks, b)
+	}
+	if blocks[0] != blocks[1] {
+		t.Error("Workers block must be identical on both harnesses")
+	}
+}
+
+func TestWorkersBlock_OmittedWithoutRoles(t *testing.T) {
+	for _, h := range oddHarnesses {
+		d := workersTestData()
+		d.RoleModels = nil
+		content, err := h.render(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(content, "## Workers") {
+			t.Errorf("%s: Workers block must not render without roles", h.name)
+		}
+	}
+}
+
+func TestNamedReasonTable_NamesWorkers(t *testing.T) {
+	for _, h := range oddHarnesses {
+		content := oddRender(t, h)
+		for _, row := range []string{
+			"| Exploration | `archon-explorer` |",
+			"| Parallel writers | `archon-writer` |",
+			"| Context backstop | `archon-writer` |",
+			"| Independent verifier | `archon-verifier` |",
+		} {
+			if !strings.Contains(content, row) {
+				t.Errorf("%s: table missing %q", h.name, row)
+			}
+		}
+		if !strings.Contains(content, "| Named reason | Worker | Delegate when |") {
+			t.Errorf("%s: missing Worker column header", h.name)
+		}
+		if !strings.Contains(content, "never send write work to `archon-explorer` or `archon-verifier`") {
+			t.Errorf("%s: missing read-only worker line", h.name)
+		}
+	}
+}

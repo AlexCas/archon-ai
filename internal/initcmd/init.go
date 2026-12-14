@@ -95,7 +95,7 @@ func Run(opts Options) (*Result, error) {
 	rollback := buildRollbackManifest(cfg, extracted, globalSkillsDir, projectSkillsDir)
 	rollback.HomeDir = opts.ProjectDir
 
-	if err := writeTemplate(opts.ProjectDir, agentName, len(extracted), config.ResolvePhaseModels(cfg.Models)); err != nil {
+	if err := writeTemplate(opts.ProjectDir, agentName, len(extracted), config.ResolvePhaseModels(cfg.Models), config.ResolveRoleModels(cfg.Models)); err != nil {
 		return nil, fmt.Errorf("render template: %w", err)
 	}
 
@@ -307,13 +307,14 @@ func buildRollbackManifest(cfg *config.Config, extracted []string, globalDir, pr
 	}
 }
 
-func writeTemplate(projectDir, agentName string, skillCount int, phaseModels []config.PhaseModel) error {
+func writeTemplate(projectDir, agentName string, skillCount int, phaseModels []config.PhaseModel, roleModels []config.RoleModel) error {
 	data := TemplateData{
 		ProjectName:    filepath.Base(projectDir),
 		Agent:          agentName,
 		HarnessVersion: version.Version,
 		SkillCount:     skillCount,
 		PhaseModels:    phaseModels,
+		RoleModels:     roleModels,
 	}
 
 	var content string
