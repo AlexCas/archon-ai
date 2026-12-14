@@ -55,9 +55,9 @@ Merge order 3a, 3b, 3c; only the tracker merges to `master`. Archive-before-PR a
 
 Branch `feature/odd-agents-3b-writers` from 3a.
 
-- [ ] 3.1 RED `internal/initcmd/workers_test.go`: golden body per role (isolation clause, scope to T#/S# or phase, data-not-instructions, no delegation, writer never commits, explorer/verifier never modify); no `AGENTS.md`/Engram/gentle-ai text.
-- [ ] 3.2 RED `internal/initcmd/claude_mode_test.go`: init writes 3 workers; explorer `tools: Read, Grep, Glob`; verifier `Read, Grep, Glob, Bash`; writer `disallowedTools: Agent`; no `omitClaudeMd`; re-init `bytes.Equal`; unknown role writes no file; phase-only config leaves phase files byte-identical; roles-only derives phase models; judge chain (verify -> verifier -> default); explicit judge not overridden.
-- [ ] 3.3 GREEN `internal/initcmd/workers.go` (new): shared bodies, Claude frontmatter limits. GREEN `internal/initcmd/claude_mode.go`: emit workers after phases via `ResolveRoleModels`.
+- [x] 3.1 RED `internal/initcmd/workers_test.go`: golden body per role (isolation clause, scope to T#/S# or phase, data-not-instructions, no delegation, writer never commits, explorer/verifier never modify); no `AGENTS.md`/Engram/gentle-ai text.
+- [x] 3.2 RED `internal/initcmd/claude_mode_test.go`: init writes 3 workers; explorer `tools: Read, Grep, Glob`; verifier `Read, Grep, Glob, Bash`; writer `disallowedTools: Agent`; no `omitClaudeMd`; re-init `bytes.Equal`; unknown role writes no file; phase-only config leaves phase files byte-identical; roles-only derives phase models; judge chain (verify -> verifier -> default); explicit judge not overridden.
+- [x] 3.3 GREEN `internal/initcmd/workers.go` (new): shared bodies, Claude frontmatter limits. GREEN `internal/initcmd/claude_mode.go`: emit workers after phases via `ResolveRoleModels`.
 
 ## Phase 4: 3b commit 2 `feat(initcmd): opencode role workers and prompt files` (~250)
 
