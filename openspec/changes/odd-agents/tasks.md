@@ -69,7 +69,7 @@ Branch `feature/odd-agents-3b-writers` from 3a.
 - [x] 5.1 RED `internal/initcmd/templates_test.go`: `## Workers` block lists role models on both harnesses (identical const); no roles renders no block; Phase Models still lists judge; named-reason table has `Worker` column (explorer, writer twice, verifier) plus the never-write-to-read-only line; Rule 3 and SDD phase-agent text unchanged.
 - [x] 5.2 GREEN `internal/initcmd/templates.go`: shared Workers const after Phase Models, `RoleModels` data, `Worker` column.
 - [x] 5.3 RED+GREEN `internal/initcmd/init_test.go` + `init.go`: register worker prompt paths for rollback; init and TUI save emit identical bytes; `archon update` writes no workers.
-- [x] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
+- [ ] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
 
 ## Phase 6: 3c commit `feat(tui): role rows and legacy phase-row preservation` (~305)
 
