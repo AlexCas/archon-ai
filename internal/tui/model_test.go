@@ -835,3 +835,54 @@ func TestSaveConfig_WritesOpencodeWorkersAndBlock(t *testing.T) {
 		t.Errorf("AGENTS.md missing Workers line:\n%s", md)
 	}
 }
+
+// A save without edits must not rewrite a canonical (config.Save-produced)
+// config and must not introduce a roles key.
+func TestSaveConfig_NoEditsIsByteIdentical(t *testing.T) {
+	dir := t.TempDir()
+	seed := &config.Config{
+		HomeDir:         dir,
+		Agent:           "claude",
+		Version:         "1.0.0",
+		SkillCount:      10,
+		Judge:           config.Judge{Enabled: true},
+		MutationTesting: config.MutationTesting{Threshold: 0.8},
+		Security:        config.Security{Profile: "cli"},
+		Models: config.ModelConfig{
+			Default: config.ParseModelRef("anthropic/claude-sonnet-5"),
+			Phases: map[string]config.ModelRef{
+				"apply":  config.ParseModelRef("anthropic/claude-sonnet-5"),
+				"design": {Model: "claude-opus-4-8", Effort: "high"}, // legacy bare alias
+			},
+		},
+	}
+	if err := seed.Save(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ".archon", "config.yaml")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	loaded := &config.Config{HomeDir: dir}
+	if err := loaded.Load(os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(loaded, dir)
+	if result := m.saveConfig()(); result != nil {
+		if err, ok := result.(error); ok {
+			t.Fatalf("saveConfig() error: %v", err)
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Errorf("config changed on no-edit save:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if strings.Contains(string(after), "roles") {
+		t.Error("roles key must not be written")
+	}
+}

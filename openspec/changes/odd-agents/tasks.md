@@ -75,9 +75,9 @@ Branch `feature/odd-agents-3b-writers` from 3a.
 
 Branch `feature/odd-agents-3c-tui` from 3b.
 
-- [ ] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
-- [ ] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
-- [ ] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
+- [x] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
+- [x] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
+- [x] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
 
 ## Phase 7: Integrated verification and archive (tracker)
 
