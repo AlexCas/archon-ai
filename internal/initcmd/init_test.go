@@ -689,3 +689,27 @@ func TestRun_RecordsRealFrontmatterVersions(t *testing.T) {
 		t.Errorf("sdd-noversion version = %q, want empty string", versions["sdd-noversion"])
 	}
 }
+
+// ODD workers: init renders the Workers block into the orchestrator file from
+// the same resolved roles it writes as worker agents.
+func TestRun_ClaudeWorkersBlockAndFiles(t *testing.T) {
+	tmpDir := t.TempDir()
+	homeDir := filepath.Join(tmpDir, "home")
+	projectDir := filepath.Join(tmpDir, "project")
+	for _, d := range []string{homeDir, filepath.Join(projectDir, ".claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	embeddedFS := fstest.MapFS{"sdd-init/SKILL.md": &fstest.MapFile{Data: []byte("---\nname: sdd-init\n---\n# Init")}}
+	if _, err := Run(Options{HomeDir: homeDir, ProjectDir: projectDir, Agent: "claude", ModelDefault: "anthropic/claude-sonnet-5", EmbeddedFS: embeddedFS}); err != nil {
+		t.Fatal(err)
+	}
+	md, _ := os.ReadFile(filepath.Join(projectDir, "CLAUDE.md"))
+	if !strings.Contains(string(md), "`archon-writer`): anthropic/claude-sonnet-5") {
+		t.Errorf("CLAUDE.md missing Workers entry:\n%s", md)
+	}
+	if _, err := os.Stat(filepath.Join(projectDir, ".claude", "agents", "archon-writer.md")); err != nil {
+		t.Errorf("worker file missing: %v", err)
+	}
+}
