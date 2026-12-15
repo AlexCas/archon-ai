@@ -6,7 +6,7 @@
 
 | Field | Value |
 |-------|-------|
-| Estimated changed lines | ~3,760 authored (4a-1 ~664, 4a-1b ~390, 4a-2 ~740, 4b-1 ~840, 4b-2 ~540, 4c ~590); spec deltas, SDD artifacts and repo re-renders excluded |
+| Estimated changed lines | ~3,760 authored (4a-1 ~664, 4a-1b ~390, 4a-2 ~590, 4b-1 ~840, 4b-2 ~690, 4c ~590); spec deltas, SDD artifacts and repo re-renders excluded |
 | 400-line budget risk | High (total); each PR at or under the 800-line budget, 4b-1 needs its fallback (see below) |
 | Chained PRs recommended | Yes |
 | Suggested split | 4a-1 runner+range freeze -> 4a-1b worktree freeze+diff -> 4a-2 classify+CLI -> 4b-1 records+verdict -> 4b-2 correction+config+guard -> 4c lenses+summary+prose |
@@ -24,9 +24,9 @@ Chain strategy: feature-branch-chain
 |------|------|---------------------|-----------------|-------|
 | 4a-1 | Hardened runner, temp-repo helper, range candidate freeze | PR 1: `feature/odd-review-4a-1` -> `feature/odd-review` (tracker, cut from `master`) | ~664 (measured) | the original 4a-1 measured 951 authored lines (over budget); user-approved Option A split it in two |
 | 4a-1b | Worktree candidate freeze (temp object dir + temp index), `review.Diff`, remaining assessability reasons, symlinked-parent fix | PR 2: `feature/odd-review-4a-1b` -> 4a-1 branch | ~390 (measured) | includes the `@security` fix: a tracked path under a symlinked parent directory is never read (reason, not assessable) |
-| 4a-2 | Touched paths, classifier, tier, lens plan, `assess` and `diff` verbs, exit codes | PR 3: `feature/odd-review-4a2-assess` -> 4a-1b branch | ~740 | least slack in 4a; fallback 2 |
+| 4a-2 | Touched paths, classifier, tier, lens plan, `assess` and `diff` verbs, exit codes | PR 3: `feature/odd-review-4a2-assess` -> 4a-1b branch | ~590 | fallback 2 applied: content-signal scan moved to 4b-2; assess tiers on paths only (a floor) |
 | 4b-1 | Record store, findings validation, verdict, `start`/`record`/`status`/`verify`, base_ref wiring into `diff` | PR 4: `feature/odd-review-4b1-records` -> 4a-2 branch | ~840 with wiring, ~760 after fallback 1 | over budget unless `status` moves (see below) |
-| 4b-2 | `correct`, `--restart`, `review:` config, update comment, guard | PR 5: `feature/odd-review-4b2-correction` -> 4b-1 branch | ~540 (~620 if `status` moves in) | |
+| 4b-2 | `correct`, `--restart`, `review:` config, update comment, guard | PR 5: `feature/odd-review-4b2-correction` -> 4b-1 branch | ~690 (~770 if `status` moves in); includes the content-signal scan from 4a-2 | |
 | 4c | Lens prompts, `prompt`/`summary` verbs, leader prose, 4 skills, pinned tests | PR 6: `feature/odd-review-4c-integration` -> 4b-2 branch | ~590 | |
 
 Merge order 4a-1, 4a-1b, 4a-2, 4b-1, 4b-2, 4c, each into its predecessor; only the tracker merges to `master`. Archive-before-PR applies, so Stacked-to-Main is excluded by the Convergence Gate.
@@ -89,23 +89,23 @@ Branch `feature/odd-review-4a-1b` from `feature/odd-review-4a-1`.
 
 Branch `feature/odd-review-4a2-assess` from 4a-1b.
 
-- [ ] 3.1 RED `internal/review/touched_test.go`: `diff-tree -r -z --raw -M -C` both sides of `R`/`C` records and deletions; slash-normalize (`\` -> `/`) and lowercase; rename out of a sensitive directory keeps the old side touched; symlink with target inside root becomes touched with reason `symlink target of <link>`; outside/absolute -> not fully assessable; binary and submodule handling; unusual file names via `-z`.
-- [ ] 3.2 GREEN `internal/review/touched.go` (new): raw diff parse, symlink target resolution with `path.Clean`, normalization, caps (2,000 paths). Run `go test ./internal/review/...`.
+- [x] 3.1 RED `internal/review/touched_test.go`: `diff-tree -r -z --raw -M -C` both sides of `R`/`C` records and deletions; slash-normalize (`\` -> `/`) and lowercase; rename out of a sensitive directory keeps the old side touched; symlink with target inside root becomes touched with reason `symlink target of <link>`; outside/absolute -> not fully assessable; binary and submodule handling; unusual file names via `-z`.
+- [x] 3.2 GREEN `internal/review/touched.go` (new): raw diff parse, symlink target resolution with `path.Clean`, normalization, caps (2,000 paths). Run `go test ./internal/review/...`.
 
 ## Phase 4: 4a-2 commit 2 `feat(review): classifier, tier and lens plan` (~320)
 
-- [ ] 4.1 RED `internal/review/classify_test.go`: six categories by path glob (Data, Security, Shared contracts, Delivery, plus derived No regression test), fixed table order, sorted `reasons` (`path:<p>`), case variance (`AUTH`, `Migrations`) matches, over-match accepted (`author.go` hits `*auth*`).
-- [ ] 4.2 RED `internal/review/classify_test.go`: tier table outline (none passive; No regression test medium; Delivery medium; Data high; Security high; Concurrency + No regression test high), not fully assessable or `none` is high, raise-only `max(computed, requested)` and lower request returns typed usage error, plan (passive `[]`, medium `[M1]`, high `[R1,R2,R3,R4]`), no API takes lens names.
-- [ ] 4.3 GREEN `internal/review/patterns.go` + `classify.go` (new): path globs (`**`), `Classify(touched, extra)` where `extra` is an empty-by-default additive set (filled in 9.x), tier, `Plan(tier)`, `Raise`.
-- [ ] 4.4 RED `internal/review/classify_test.go` (fallback-movable with 4.5): content signals on added lines only (`data.ddl`, `data.delete`, `data.fs-remove`, `sec.exec`, `sec.tls`, `sec.key`, `sec.cred`, `sec.perm`, `contract.cli`, `conc.go`, `conc.sync`), reason `signal:<id>@<p>` never line content, innocuous file name with signal is classified, caps 4 MiB / 2,000 paths mark not fully assessable.
-- [ ] 4.5 GREEN `internal/review/patterns.go` + `classify.go`: signal RE2 table, per-path `diff-tree -p -U0 --no-renames` scan via the hardened runner. Run `go test ./internal/review/...`.
+- [x] 4.1 RED `internal/review/classify_test.go`: six categories by path glob (Data, Security, Shared contracts, Delivery, plus derived No regression test), fixed table order, sorted `reasons` (`path:<p>`), case variance (`AUTH`, `Migrations`) matches, over-match accepted (`author.go` hits `*auth*`).
+- [x] 4.2 RED `internal/review/classify_test.go`: tier table outline (none passive; No regression test medium; Delivery medium; Data high; Security high; Concurrency + No regression test high), not fully assessable or `none` is high, raise-only `max(computed, requested)` and lower request returns typed usage error, plan (passive `[]`, medium `[M1]`, high `[R1,R2,R3,R4]`), no API takes lens names.
+- [x] 4.3 GREEN `internal/review/patterns.go` + `classify.go` (new): path globs (`**`), `Classify(touched, extra)` where `extra` is an empty-by-default additive set (filled in 9.x), tier, `Plan(tier)`, `Raise`.
+- [ ] 4.4 (MOVED to 4b-2 by overflow fallback 2, ~150 with 4.5; Classify gains an added-hits input there) RED `internal/review/classify_test.go` (fallback-movable with 4.5): content signals on added lines only (`data.ddl`, `data.delete`, `data.fs-remove`, `sec.exec`, `sec.tls`, `sec.key`, `sec.cred`, `sec.perm`, `contract.cli`, `conc.go`, `conc.sync`), reason `signal:<id>@<p>` never line content, innocuous file name with signal is classified, caps 4 MiB / 2,000 paths mark not fully assessable.
+- [ ] 4.5 (MOVED to 4b-2, see 4.4) GREEN `internal/review/patterns.go` + `classify.go`: signal RE2 table, per-path `diff-tree -p -U0 --no-renames` scan via the hardened runner. Run `go test ./internal/review/...`.
 
 ## Phase 5: 4a-2 commit 3 `feat(cli): archon review assess, diff and exit codes` (~220)
 
-- [ ] 5.1 RED `internal/review/assess_test.go`: `Report` JSON deterministic (struct order, sorted slices, no timestamps/temp paths) across two runs; `candidate: "none"` shape with high tier and reasons; `limits` sentence present; assess writes nothing (tree snapshot of `.archon/` and `.git` index bytes unchanged).
-- [ ] 5.2 RED `cmd/archon/review_test.go`: `assess [--change] [--base] [--tier] [--json]`; invalid `--change` name (`../../etc`, `a/b`, `a\b`) exits 2 before any filesystem call; lower `--tier` exits 2; `--lenses` is an unknown flag (exit 2); option-like `--base` exits 2; assess creates no record or `.archon/reviews`; `diff --change X` prints label then patch, no frozen candidate exits 4 with empty stdout, any positional/ref/path/`--candidate`/`--output` argument exits 2 with empty stdout and no file written.
-- [ ] 5.3 RED `cmd/archon/main_test.go`: typed `*exitError{Code, Err}` mapped through `errors.As` to the process exit code; every other error still exits 1.
-- [ ] 5.4 GREEN `internal/review/assess.go` (new): `Report`, `Assess`. GREEN `cmd/archon/review.go` (new): `newReviewCmd` with `assess` and `diff` (buffered output, label once from the Go constant, no positional args), registered in `newRootCmd`. GREEN `cmd/archon/main.go`: `exitError` mapping. Run `go test ./...`.
+- [x] 5.1 RED `internal/review/assess_test.go`: `Report` JSON deterministic (struct order, sorted slices, no timestamps/temp paths) across two runs; `candidate: "none"` shape with high tier and reasons; `limits` sentence present; assess writes nothing (tree snapshot of `.archon/` and `.git` index bytes unchanged).
+- [x] 5.2 RED `cmd/archon/review_test.go`: `assess [--change] [--base] [--tier] [--json]`; invalid `--change` name (`../../etc`, `a/b`, `a\b`) exits 2 before any filesystem call; lower `--tier` exits 2; `--lenses` is an unknown flag (exit 2); option-like `--base` exits 2; assess creates no record or `.archon/reviews`; `diff --change X` prints label then patch, no frozen candidate exits 4 with empty stdout, any positional/ref/path/`--candidate`/`--output` argument exits 2 with empty stdout and no file written.
+- [x] 5.3 RED `cmd/archon/main_test.go`: typed `*exitError{Code, Err}` mapped through `errors.As` to the process exit code; every other error still exits 1.
+- [x] 5.4 GREEN `internal/review/assess.go` (new): `Report`, `Assess`. GREEN `cmd/archon/review.go` (new): `newReviewCmd` with `assess` and `diff` (buffered output, label once from the Go constant, no positional args), registered in `newRootCmd`. GREEN `cmd/archon/main.go`: `exitError` mapping. Run `go test ./...`.
 
 ## Phase 6: 4b-1 commit 1 `feat(review): record store and findings validation` (~410)
 
