@@ -1,5 +1,53 @@
-Feature: ODD named delegation reasons (odd-agents delta)
-  Each named reason names the worker that receives the delegation.
+Feature: ODD routing front door
+  The generated leader prompt authorizes first, asks only for genuine decisions,
+  classifies size by understanding/risk/resumability, runs small work inline, sends
+  large work to the feature route (SDD as a bounded fallback), and delegates only for a named
+  reason.
+
+  @happy @security
+  Scenario: Read-only request never writes
+    Given the user asks "Revisa este PR"
+    When the leader handles the request
+    Then it answers with findings only
+    And it MUST NOT write files, commit, or start an SDD phase
+
+  @happy
+  Scenario: Change request is authorized
+    Given the user explicitly asks to fix a typo in README.md
+    When the leader handles the request
+    Then the request is treated as authorizing that change
+
+  @error @security
+  Scenario: Destructive action requires a decision
+    Given an authorized change that would delete a tracked directory
+    When the leader reaches that step
+    Then it reports "Needs your decision" and waits
+    And it MUST NOT perform the deletion without the user's answer
+
+  @edge
+  Scenario: Routine step is not asked
+    Given an authorized small edit
+    When the leader runs the existing test suite
+    Then it does not ask the user for permission to run it
+
+  @edge
+  Scenario: File count does not decide size
+    Given a well-understood rename touching many files with no behavior change
+    When the leader classifies the work
+    Then the classification cites understanding, risk and resumability
+    And file count is not the stated reason
+
+  @error @security
+  Scenario: High-risk work is never classified small
+    Given an authorized change to permission or security handling
+    When the leader classifies the work
+    Then it MUST NOT classify the work as small
+
+  @happy
+  Scenario: Small work runs inline
+    Given authorized work classified small
+    When the leader routes it
+    Then it is done inline without SDD phases or state.yaml
 
   @happy
   Scenario: Delegation states its reason
@@ -12,6 +60,63 @@ Feature: ODD named delegation reasons (odd-agents delta)
     Given no named reason applies to a step
     When the leader decides how to run it
     Then it MUST NOT delegate the step
+
+  @happy
+  Scenario: Chat translates public states
+    Given a Spanish-speaking user and a pending scope decision
+    When the leader reports status in chat
+    Then it uses the Spanish equivalent of "Needs your decision"
+
+  @error
+  Scenario: Unknown state label is not emitted
+    Given rendered CLAUDE.md
+    When its public states are read
+    Then they are exactly Working, Checking, Ready, Needs your decision
+
+  @happy
+  Scenario: Both harnesses render the ODD front door
+    Given archon init renders CLAUDE.md and AGENTS.md
+    When both are read
+    Then each contains the authorization, decision, routing, delegation and state prose
+    And neither mandates running archon route
+
+  @edge
+  Scenario: Archive-ordering lines survive init
+    Given archon init is run with default config
+    When the rendered CLAUDE.md and AGENTS.md are read
+    Then both contain the single-PR and Feature Branch Chain archive-ordering lines
+
+  @happy
+  Scenario: Failing resume test classifies work large
+    Given understood, low-risk work whose plan could not be finished from the request plus git diff
+    When the leader applies the resume test
+    Then the work is classified large
+
+  @happy
+  Scenario: Passing resume test allows small
+    Given an understood, low-risk typo fix finishable from the request plus git diff
+    When the leader applies the resume test
+    Then the work is classified small
+
+  @happy
+  Scenario: Large work takes the feature route
+    Given authorized, non-high-risk work classified large with no existing change
+    When the leader routes it
+    Then it creates openspec/changes/{name}/feature.md and no state.yaml
+
+  @edge
+  Scenario: In-flight or requested SDD stays on SDD
+    Given large work whose change has a state.yaml, or the user asked for SDD
+    When the leader routes it
+    Then the existing SDD flow and its gates apply
+    And fast is not selected unless the user explicitly asked for it
+
+  @security @error
+  Scenario: High-risk large work stays on SDD
+    Given authorized large work changing permission handling
+    When the leader routes it
+    Then it MUST NOT take the feature route
+    And the SDD route with its gates applies
 
   @happy
   Scenario: Rendered table names a worker per reason
