@@ -63,10 +63,10 @@ Assumptions:
 
 Branch `feature/odd-review-4a-1` from `feature/odd-review`.
 
-- [ ] 1.1 RED `internal/review/git_test.go`: env scrub (every inherited `GIT_*` dropped, own keys set, `GIT_CONFIG_NOSYSTEM=1`, `GIT_NO_REPLACE_OBJECTS=1`), argv `-c` overrides, temp hooks dir `0700` removed on exit, `-z` parsing of newline/quote/non-ASCII file names, `--no-ext-diff --no-textconv --no-color` for the diff family.
-- [ ] 1.2 RED `internal/review/git_test.go`: repo config `diff.external`, `diff.x.textconv`, `filter.x.clean` (+ `.gitattributes`), `core.fsmonitor`, `core.hooksPath` point to marker scripts; every runner call leaves no marker; `git replace HEAD <other>` does not change resolved head/tree.
-- [ ] 1.3 GREEN `internal/review/gittest/gittest.go` (new): `New(t)` temp repo with isolated env, commit helper, marker helper, `t.Skip` when git is absent.
-- [ ] 1.4 GREEN `internal/review/git.go` (new): hardened runner (env scrub, `-c` overrides, temp hooks dir, `-z`), typed errors. Run `go test ./internal/review/...`.
+- [x] 1.1 RED `internal/review/git_test.go`: env scrub (every inherited `GIT_*` dropped, own keys set, `GIT_CONFIG_NOSYSTEM=1`, `GIT_NO_REPLACE_OBJECTS=1`), argv `-c` overrides, temp hooks dir `0700` removed on exit, `-z` parsing of newline/quote/non-ASCII file names, `--no-ext-diff --no-textconv --no-color` for the diff family.
+- [x] 1.2 RED `internal/review/git_test.go`: repo config `diff.external`, `diff.x.textconv`, `filter.x.clean` (+ `.gitattributes`), `core.fsmonitor`, `core.hooksPath` point to marker scripts; every runner call leaves no marker; `git replace HEAD <other>` does not change resolved head/tree.
+- [x] 1.3 GREEN `internal/review/gittest/gittest.go` (new): `New(t)` temp repo with isolated env, commit helper, marker helper, `t.Skip` when git is absent.
+- [x] 1.4 GREEN `internal/review/git.go` (new): hardened runner (env scrub, `-c` overrides, temp hooks dir, `-z`), typed errors. Run `go test ./internal/review/...`.
 
 ## Phase 2: 4a-1 commit 2 `feat(review): freeze range candidates` (~330)
 
