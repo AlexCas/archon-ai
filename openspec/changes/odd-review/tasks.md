@@ -102,10 +102,10 @@ Branch `feature/odd-review-4a2-assess` from 4a-1b.
 
 ## Phase 5: 4a-2 commit 3 `feat(cli): archon review assess, diff and exit codes` (~220)
 
-- [ ] 5.1 RED `internal/review/assess_test.go`: `Report` JSON deterministic (struct order, sorted slices, no timestamps/temp paths) across two runs; `candidate: "none"` shape with high tier and reasons; `limits` sentence present; assess writes nothing (tree snapshot of `.archon/` and `.git` index bytes unchanged).
-- [ ] 5.2 RED `cmd/archon/review_test.go`: `assess [--change] [--base] [--tier] [--json]`; invalid `--change` name (`../../etc`, `a/b`, `a\b`) exits 2 before any filesystem call; lower `--tier` exits 2; `--lenses` is an unknown flag (exit 2); option-like `--base` exits 2; assess creates no record or `.archon/reviews`; `diff --change X` prints label then patch, no frozen candidate exits 4 with empty stdout, any positional/ref/path/`--candidate`/`--output` argument exits 2 with empty stdout and no file written.
-- [ ] 5.3 RED `cmd/archon/main_test.go`: typed `*exitError{Code, Err}` mapped through `errors.As` to the process exit code; every other error still exits 1.
-- [ ] 5.4 GREEN `internal/review/assess.go` (new): `Report`, `Assess`. GREEN `cmd/archon/review.go` (new): `newReviewCmd` with `assess` and `diff` (buffered output, label once from the Go constant, no positional args), registered in `newRootCmd`. GREEN `cmd/archon/main.go`: `exitError` mapping. Run `go test ./...`.
+- [x] 5.1 RED `internal/review/assess_test.go`: `Report` JSON deterministic (struct order, sorted slices, no timestamps/temp paths) across two runs; `candidate: "none"` shape with high tier and reasons; `limits` sentence present; assess writes nothing (tree snapshot of `.archon/` and `.git` index bytes unchanged).
+- [x] 5.2 RED `cmd/archon/review_test.go`: `assess [--change] [--base] [--tier] [--json]`; invalid `--change` name (`../../etc`, `a/b`, `a\b`) exits 2 before any filesystem call; lower `--tier` exits 2; `--lenses` is an unknown flag (exit 2); option-like `--base` exits 2; assess creates no record or `.archon/reviews`; `diff --change X` prints label then patch, no frozen candidate exits 4 with empty stdout, any positional/ref/path/`--candidate`/`--output` argument exits 2 with empty stdout and no file written.
+- [x] 5.3 RED `cmd/archon/main_test.go`: typed `*exitError{Code, Err}` mapped through `errors.As` to the process exit code; every other error still exits 1.
+- [x] 5.4 GREEN `internal/review/assess.go` (new): `Report`, `Assess`. GREEN `cmd/archon/review.go` (new): `newReviewCmd` with `assess` and `diff` (buffered output, label once from the Go constant, no positional args), registered in `newRootCmd`. GREEN `cmd/archon/main.go`: `exitError` mapping. Run `go test ./...`.
 
 ## Phase 6: 4b-1 commit 1 `feat(review): record store and findings validation` (~410)
 

@@ -1,0 +1,84 @@
+package review
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"sort"
+)
+
+// LimitsSentence is the fixed authority-limit statement carried by every report.
+const LimitsSentence = "Path classification is a floor, not a guarantee; tiering is path-based only until the content scan lands. " +
+	"A record is a local file the reviewed agent can write, so this protects against accidental, hallucinated and replayed passes, not a determined in-session agent."
+
+var changeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// ValidateChange rejects change names that could escape a review directory.
+func ValidateChange(name string) error {
+	if !changeName.MatchString(name) || name == ".." {
+		return fmt.Errorf("invalid change name %q", name)
+	}
+	return nil
+}
+
+// Flag is a boolean verdict with the reasons that explain it.
+type Flag struct {
+	Value   bool     `json:"value"`
+	Reasons []string `json:"reasons"`
+}
+
+// Report is the deterministic assess output: no timestamps, no temp paths.
+type Report struct {
+	Schema          string     `json:"schema"`
+	Change          string     `json:"change"`
+	Candidate       any        `json:"candidate"` // *Candidate, or "none"
+	Freezable       Flag       `json:"freezable"`
+	FullyAssessable Flag       `json:"fully_assessable"`
+	Touched         []Touch    `json:"touched"`
+	Categories      []Category `json:"categories"`
+	Tier            Tier       `json:"tier"`
+	Lenses          []string   `json:"lenses"`
+	Limits          string     `json:"limits"`
+}
+
+// JSON renders the report with a stable field and slice order.
+func (r *Report) JSON() ([]byte, error) { return json.MarshalIndent(r, "", "  ") }
+
+// Assess freezes and classifies the candidate in dir. It is read-only. An
+// unknown or lower requested tier fails before git runs or after computing.
+func Assess(dir, change string, o Options, requested string) (*Report, error) {
+	if _, err := Raise(Passive, requested); err != nil {
+		return nil, err
+	}
+	f, err := freeze(dir, o)
+	if err != nil {
+		return nil, err
+	}
+	rep := &Report{Schema: "archon-review-assess/v1", Change: change, Touched: []Touch{}, Categories: []Category{}}
+	if f.Candidate == nil {
+		rep.Candidate = "none"
+		rep.Freezable = Flag{false, []string{f.NoneReason}}
+		rep.FullyAssessable = Flag{false, []string{f.NoneReason}}
+	} else {
+		defer f.g.close()
+		touched, reasons, err := touchedPaths(f.g, f.Candidate.Base, f.Candidate.Tree, f.excl)
+		if err != nil {
+			return nil, err
+		}
+		reasons = append(reasons, f.Reasons...)
+		sort.Strings(reasons)
+		reasons = slices.Compact(reasons)
+		rep.Candidate = f.Candidate
+		rep.Freezable = Flag{true, []string{}}
+		rep.FullyAssessable = Flag{len(reasons) == 0, append([]string{}, reasons...)}
+		rep.Touched = touched
+		rep.Categories = Classify(touched, nil)
+	}
+	computed := tierOf(rep.Categories, rep.FullyAssessable.Value, f.Candidate != nil)
+	if rep.Tier, err = Raise(computed, requested); err != nil {
+		return nil, err
+	}
+	rep.Lenses, rep.Limits = Plan(rep.Tier), LimitsSentence
+	return rep, nil
+}
