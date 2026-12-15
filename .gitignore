@@ -1,5 +1,5 @@
 # Build artifacts
-archon
+/archon
 archon.exe
 archon-test
 # Cross-platform release builds (archon-linux-amd64, archon-darwin-arm64, ...)
