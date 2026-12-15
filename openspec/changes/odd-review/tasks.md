@@ -70,10 +70,10 @@ Branch `feature/odd-review-4a-1` from `feature/odd-review`.
 
 ## Phase 2: 4a-1 commit 2 `feat(review): freeze range candidates` (~330)
 
-- [ ] 2.1 RED `internal/review/candidate_test.go`: range freeze to full SHAs at merge-base; detached HEAD freezes; unborn HEAD, non-git directory, `git` missing on PATH give `none` with reason; default-branch order (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`); no default found gives `none` suggesting `--base`.
-- [ ] 2.2 RED `internal/review/candidate_test.go`: `--base` rejected when empty, starting with `-`, or containing whitespace/control chars (`--output=<tmp>/x` file never created); valid ref resolves via `REF^{commit}`; an invalid user `--base` returns `ErrInvalidBase` (exit 2 later); no API accepts a candidate id; stored `base_ref` re-resolution (`default` or literal) and `stored base_ref <REF> no longer resolves` -> `none`, never default.
-- [ ] 2.3 RED `internal/review/candidate_test.go`: range id = SHA-256 of `archon-review/v1\n<base>\n<tree>\n` (head not part of it; content or base change changes it); shallow repository is not fully assessable.
-- [ ] 2.4 GREEN `internal/review/candidate.go` (new): `Candidate`, `Freeze(dir, Options{Base, Stored}) *Result{Candidate, NoneReason, Assessable, Reasons}`, `NoCandidateError`/`ErrNoCandidate`, `ValidateBaseRef`, `ErrInvalidBase`, base resolution, id, shallow reason. Run `go test ./internal/review/...`.
+- [x] 2.1 RED `internal/review/candidate_test.go`: range freeze to full SHAs at merge-base; detached HEAD freezes; unborn HEAD, non-git directory, `git` missing on PATH give `none` with reason; default-branch order (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`); no default found gives `none` suggesting `--base`.
+- [x] 2.2 RED `internal/review/candidate_test.go`: `--base` rejected when empty, starting with `-`, or containing whitespace/control chars (`--output=<tmp>/x` file never created); valid ref resolves via `REF^{commit}`; an invalid user `--base` returns `ErrInvalidBase` (exit 2 later); no API accepts a candidate id; stored `base_ref` re-resolution (`default` or literal) and `stored base_ref <REF> no longer resolves` -> `none`, never default.
+- [x] 2.3 RED `internal/review/candidate_test.go`: range id = SHA-256 of `archon-review/v1\n<base>\n<tree>\n` (head not part of it; content or base change changes it); shallow repository is not fully assessable.
+- [x] 2.4 GREEN `internal/review/candidate.go` (new): `Candidate`, `Freeze(dir, Options{Base, Stored}) *Result{Candidate, NoneReason, Assessable, Reasons}`, `NoCandidateError`/`ErrNoCandidate`, `ValidateBaseRef`, `ErrInvalidBase`, base resolution, id, shallow reason. Run `go test ./internal/review/...`.
 
 ## Phase 2b: 4a-1b commit `feat(review): freeze worktree candidates and diff` (~390)
 
