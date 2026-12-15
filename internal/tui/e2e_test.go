@@ -43,9 +43,18 @@ func TestIntegration_SaveAndReload(t *testing.T) {
 	// Set values via the new rows API — directly set refs and mark changed.
 	m.modelsTab.rows[0].ref = config.ParseModelRef("gpt-4o")
 	m.modelsTab.rows[0].changed = true
-	// explore is rows[1] (PhaseOrder[0])
-	m.modelsTab.rows[1].ref = config.ParseModelRef("gpt-4o-mini")
-	m.modelsTab.rows[1].changed = true
+	// explore is a configured legacy phase row (after Default and the role rows)
+	exploreIdx := -1
+	for i, r := range m.modelsTab.rows {
+		if r.phase == "explore" {
+			exploreIdx = i
+		}
+	}
+	if exploreIdx < 0 {
+		t.Fatal("explore row not found")
+	}
+	m.modelsTab.rows[exploreIdx].ref = config.ParseModelRef("gpt-4o-mini")
+	m.modelsTab.rows[exploreIdx].changed = true
 
 	m.mutationTab.enabled = true
 	m.mutationTab.threshold.SetValue(75)

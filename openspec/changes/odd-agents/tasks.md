@@ -69,15 +69,15 @@ Branch `feature/odd-agents-3b-writers` from 3a.
 - [x] 5.1 RED `internal/initcmd/templates_test.go`: `## Workers` block lists role models on both harnesses (identical const); no roles renders no block; Phase Models still lists judge; named-reason table has `Worker` column (explorer, writer twice, verifier) plus the never-write-to-read-only line; Rule 3 and SDD phase-agent text unchanged.
 - [x] 5.2 GREEN `internal/initcmd/templates.go`: shared Workers const after Phase Models, `RoleModels` data, `Worker` column.
 - [x] 5.3 RED+GREEN `internal/initcmd/init_test.go` + `init.go`: register worker prompt paths for rollback; init and TUI save emit identical bytes; `archon update` writes no workers.
-- [ ] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
+- [x] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
 
 ## Phase 6: 3c commit `feat(tui): role rows and legacy phase-row preservation` (~305)
 
 Branch `feature/odd-agents-3c-tui` from 3b.
 
-- [ ] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
-- [ ] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
-- [ ] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
+- [x] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
+- [x] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
+- [x] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
 
 ## Phase 7: Integrated verification and archive (tracker)
 
