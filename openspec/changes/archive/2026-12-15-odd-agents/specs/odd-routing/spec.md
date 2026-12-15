@@ -1,16 +1,20 @@
-# Delta for odd-routing
+# odd-routing Specification
 
 <!-- [[odd-routing]] · [[odd-role-workers]] · [[odd-feature-route]] · [proposal](../../proposal.md) · Gherkin: [odd-routing.feature](odd-routing.feature) -->
 
+## Purpose
+
 Each named delegation reason now names the worker that receives it, so ODD delegation lands
 on an [[odd-role-workers]] agent instead of an `archon-<phase>` agent. SDD phase delegation
-(Rule 3) is unchanged. Sub-slice **3b** (template prose).
+(Rule 3) is unchanged.
 
-| Requirement | Delta | Sub-slice |
-|-------------|-------|-----------|
-| Delegate Only for a Named Reason | MODIFIED | 3b |
+## Requirements
 
-## MODIFIED Requirements
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Delegate Only for a Named Reason | MUST |
+
+## Modified Requirements
 
 ### Requirement: Delegate Only for a Named Reason
 
@@ -21,7 +25,6 @@ writers and Context backstop → `archon-writer`; Independent verifier → `arch
 the SDD route the leader MUST delegate to that worker and MUST NOT pass a per-call model (the
 worker definition is the model gate). On the SDD route, phase delegation to `archon-<phase>`
 is unchanged. The leader remains the only agent that commits.
-(Previously: the reasons named no worker; delegation target was unspecified.)
 
 #### Scenario: Delegation states its reason
 

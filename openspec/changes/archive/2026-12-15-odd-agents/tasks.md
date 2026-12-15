@@ -81,8 +81,8 @@ Branch `feature/odd-agents-3c-tui` from 3b.
 
 ## Phase 7: Integrated verification and archive (tracker)
 
-- [ ] 7.1 Verify (tracker): `go test ./...`; each PR under 800 authored lines; phase-only configs byte-identical.
-- [ ] 7.2 Manual smoke (recorded as assumptions): OpenCode subagents load `AGENTS.md` (confirm the isolation clause is the effective guard); V1 permission string forms `"allow"`/`"deny"` for `edit`/`bash`/`task` accepted and enforced; Claude explorer/verifier cannot edit and writer cannot delegate.
+- [x] 7.1 Verify (tracker): `go test ./...`; each PR under 800 authored lines; phase-only configs byte-identical.
+- [ ] 7.2 (DEFERRED by user 2026-12-15, to run after archive; recorded in PR body) Manual smoke (recorded as assumptions): OpenCode subagents load `AGENTS.md` (confirm the isolation clause is the effective guard); V1 permission string forms `"allow"`/`"deny"` for `edit`/`bash`/`task` accepted and enforced; Claude explorer/verifier cannot edit and writer cannot delegate.
 - [ ] 7.3 Archive notes (design): normalize main `claude-phase-subagents` spec (title, `## Purpose`, flatten, replace three requirements by name; judge under ADDED); `opencode-phase-writers` drops stale "judge never in PhaseOrder" (`spec.md:17`) and "no agent.archon-judge entry" (`:26`); replace `model-ref`, `tui-model-picker`, `odd-routing` by name and copy the new `.feature`; `odd-role-workers` new main spec without Sub-slice column or `(Previously: ...)` lines; run `archon map --backfill` then `archon map --check --change odd-agents`.
 
 ## Traceability (27 requirements, 85 scenarios -> tasks)

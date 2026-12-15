@@ -1,75 +1,47 @@
-Feature: Structured ModelRef with FullID and back-compat YAML
-  ModelRef carries a provider alongside the model, exposes FullID() handling the
-  opencode key asymmetry and empty-provider advisory state, and (un)marshals so that
-  legacy flat-string config.yaml files load and re-save byte-identical until re-picked.
+Feature: ModelRef roles (odd-agents delta)
+  ModelConfig gains Roles; phase resolution falls back through the phase's role.
 
   @happy
-  Scenario: FullID joins provider and bare model
-    Given a ModelRef with provider "anthropic" and model "claude-sonnet-4-6"
-    When FullID() is called
-    Then it returns "anthropic/claude-sonnet-4-6"
-
-  @happy
-  Scenario: FullID for opencode bare key
-    Given a ModelRef with provider "opencode" and model "deepseek-v4-pro"
-    When FullID() is called
-    Then it returns "opencode/deepseek-v4-pro"
-
-  @edge
-  Scenario: FullID never double-prefixes an already-slashed id
-    Given a ModelRef with provider "openrouter" and model "xai/grok-4"
-    When FullID() is called
-    Then it returns "xai/grok-4"
-
-  @edge
-  Scenario: FullID with empty provider returns the bare model
-    Given a ModelRef with empty provider and model "opus"
-    When FullID() is called
-    Then it returns "opus" with no leading slash
-
-  @happy
-  Scenario: ModelConfig carries structured refs
-    Given a ModelConfig built in memory
-    When a provider-qualified ref is assigned to Default, Leader and a Phases entry
-    Then each field holds a ModelRef preserving its provider and model
-
-  @happy
-  Scenario: Legacy slashed scalar splits into provider and model
-    Given a YAML scalar "anthropic/claude-sonnet-4-20250514"
-    When it is unmarshalled into a ModelRef
-    Then provider is "anthropic" and model is "claude-sonnet-4-20250514"
-
-  @edge
-  Scenario: Legacy bare alias keeps an empty provider
-    Given a YAML scalar "opus"
-    When it is unmarshalled into a ModelRef
-    Then provider is empty and model is "opus"
-
-  @happy
-  Scenario: Mapping node decodes the structured form
-    Given a YAML mapping with provider "opencode" and model "deepseek-v4-pro"
-    When it is unmarshalled into a ModelRef
-    Then provider is "opencode", model is "deepseek-v4-pro"
-
-  @happy
-  Scenario: Flat-string config round-trips byte-identical
-    Given a config.yaml whose models use legacy flat strings
+  Scenario: Phase-only config round-trips byte-identical
+    Given a config.yaml with models.default and models.phases but no models.roles
     When it is loaded and saved again without edits
     Then the saved bytes are identical to the original
+    And no "roles" key is written
 
-  @happy
-  Scenario: Bare alias re-saves as the same scalar
-    Given a ModelRef with empty provider, model "opus" and empty effort
+  @edge
+  Scenario: Role legacy scalar round-trips
+    Given a config.yaml with models.roles.writer set to the scalar "opus"
+    When it is loaded and saved again without edits
+    Then models.roles.writer is still the scalar "opus"
+
+  @security @error
+  Scenario: Loading roles never rewrites phases
+    Given a config.yaml with models.roles and models.phases set
+    When it is loaded and saved again without edits
+    Then the saver MUST NOT add, change or delete any models.phases entry
+
+  Scenario: ModelConfig carries structured refs
+    Given a ModelConfig built in memory
+    When a provider-qualified ref is assigned to Default, Leader, a Phases entry and a Roles entry
+    Then each field holds a ModelRef preserving its provider and model
+
+  @security @edge
+  Scenario: Empty Roles map is not serialized
+    Given a ModelConfig with Default set and an empty Roles map
     When it is marshalled to YAML
-    Then it emits the scalar "opus" not a mapping
+    Then the output MUST NOT contain a "roles" key
 
-  @happy
   Scenario: Clone round-trip equality
-    Given a config with structured Default, Leader and Phases entries
+    Given a config with structured Default, Leader, Phases and Roles entries
     When the config is cloned
-    Then the clone equals the original and shares no Phases map backing
+    Then the clone equals the original and shares no Phases or Roles map backing
 
-  @happy
+  @security @edge
+  Scenario: Editing a cloned role leaves the original intact
+    Given a cloned config
+    When the clone's models.roles.writer is changed
+    Then the original's models.roles.writer MUST NOT change
+
   Scenario: Resolution emits FullID when provider is present
     Given a phase ref with provider "opencode" and model "deepseek-v4-pro"
     When ResolvePhaseModels runs
@@ -80,3 +52,21 @@ Feature: Structured ModelRef with FullID and back-compat YAML
     Given a phase ref with empty provider and model "opus"
     When ResolvePhaseModels runs
     Then that phase's Model equals "opus"
+
+  Scenario: Unset phase falls back to its role
+    Given models.phases.spec unset, models.roles.writer "anthropic/claude-sonnet-5" and a different default
+    When ResolvePhaseModels runs
+    Then spec resolves to "anthropic/claude-sonnet-5"
+
+  @edge
+  Scenario: Explicit phase beats its role
+    Given models.phases.design "anthropic/claude-opus-5" and models.roles.writer "anthropic/claude-sonnet-5"
+    When ResolvePhaseModels runs
+    Then design resolves to "anthropic/claude-opus-5"
+
+  @security @edge
+  Scenario: Anchor phase never leaks into sibling phases
+    Given roles unset, models.phases.apply "x/apply-model" and models.default "x/default-model"
+    When ResolvePhaseModels runs
+    Then spec resolves to "x/default-model"
+    And it MUST NOT resolve to "x/apply-model"

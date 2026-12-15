@@ -1,5 +1,5 @@
-phase: apply
-status: in_progress
+phase: archive
+status: completed
 track: full
 size: substantial
 history:
@@ -36,3 +36,24 @@ history:
     - phase: apply
       status: in_progress
       ts: "2026-12-13T23:20:52Z"
+    - phase: apply
+      status: completed
+      ts: "2026-12-15T05:10:47Z"
+    - phase: verify
+      status: in_progress
+      ts: "2026-12-15T05:10:47Z"
+    - phase: verify
+      status: completed
+      ts: "2026-12-15T05:12:10Z"
+    - phase: judge
+      status: in_progress
+      ts: "2026-12-15T05:12:10Z"
+    - phase: judge
+      status: completed
+      ts: "2026-12-15T05:27:59Z"
+    - phase: archive
+      status: in_progress
+      ts: "2026-12-15T05:35:51Z"
+    - phase: archive
+      status: completed
+      ts: "2026-12-15T05:38:57Z"

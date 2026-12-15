@@ -1,19 +1,23 @@
-# Delta for model-ref
+# model-ref Specification
 
 <!-- [[model-ref]] · [[odd-role-workers]] · [proposal](../../proposal.md) · Gherkin: [model-ref.feature](model-ref.feature) -->
 
+## Purpose
+
 `ModelConfig` gains a structured `Roles` map (yaml `roles`) as the primary model knob for the
 [[odd-role-workers]]. Phase resolution now falls back through the phase's role before
-`default`. A config without roles stays byte-identical. All requirements: sub-slice **3a**.
+`default`. A config without roles stays byte-identical.
 
-| Requirement | Delta | Sub-slice |
-|-------------|-------|-----------|
-| Structured ModelConfig fields | MODIFIED | 3a |
-| Clone deep-copies structured models | MODIFIED | 3a |
-| Phase resolution emits FullID | MODIFIED | 3a |
-| Roles back-compat round trip | ADDED | 3a |
+## Requirements
 
-## ADDED Requirements
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Structured ModelConfig fields | MUST |
+| 2 | Clone deep-copies structured models | MUST |
+| 3 | Phase resolution emits FullID | MUST |
+| 4 | Roles back-compat round trip | MUST |
+
+## Added Requirements
 
 ### Requirement: Roles back-compat round trip
 
@@ -59,7 +63,6 @@ Scenario: Loading roles never rewrites phases
 `ModelConfig` MUST hold `Default ModelRef`, `Leader ModelRef`, `Phases map[string]ModelRef`
 and `Roles map[string]ModelRef` (yaml `roles`, omitted when empty), replacing the previous
 flat-string fields.
-(Previously: `ModelConfig` held only Default, Leader and Phases.)
 
 #### Scenario: ModelConfig carries structured refs
 
@@ -84,7 +87,6 @@ Scenario: Empty Roles map is not serialized
 
 `config.Clone` MUST deep-copy the new `ModelConfig`, including the `Phases` and `Roles`
 `map[string]ModelRef` fields, so a clone round-trips equal to the original.
-(Previously: only the `Phases` map was deep-copied.)
 
 #### Scenario: Clone round-trip equality
 
@@ -114,7 +116,6 @@ ref has a provider, and the bare alias when it does not. The phase-order iterati
 omit-when-empty logic MUST remain unchanged, so a config without roles resolves exactly as
 before. `NormalizeModel` MUST be retained for `Validate` (offline advisory) and MUST NOT be used
 in the resolution path.
-(Previously: each phase resolved `phases[p]` → `default`.)
 
 #### Scenario: Resolution emits FullID when provider is present
 

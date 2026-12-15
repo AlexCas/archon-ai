@@ -1,182 +1,30 @@
 # odd-routing Specification
 
-<!-- [[odd-routing]] · Gherkin: [odd-routing.feature](odd-routing.feature) -->
+<!-- [[odd-routing]] · [[odd-role-workers]] · [[odd-feature-route]] · Gherkin: [odd-routing.feature](odd-routing.feature) -->
 
 ## Purpose
 
-The ODD front door of the generated leader prompt (`CLAUDE.md` / `AGENTS.md`, rendered by
-`archon init`): authorize first, ask only for genuine decisions, classify size by
-understanding/risk/resumability, run small work inline, send large work to the [[odd-feature-route]]
-by default with SDD as a bounded fallback, and delegate only for a named reason. Prose-only; no
-Go runtime change.
+Each named delegation reason now names the worker that receives it, so ODD delegation lands
+on an [[odd-role-workers]] agent instead of an `archon-<phase>` agent. SDD phase delegation
+(Rule 3) is unchanged.
 
 ## Requirements
 
-### Requirement: Authorization-First Intake
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Delegate Only for a Named Reason | MUST |
 
-The leader MUST decide, before any other step, whether the request authorizes a change.
-A read-only request (question, explanation, review) MUST stay read-only: the leader MUST NOT
-write files, commit, change state, or start an SDD phase for it.
-
-#### Scenario: Read-only request never writes
-
-```gherkin
-@happy @security
-Scenario: Read-only request never writes
-  Given the user asks "Revisa este PR"
-  When the leader handles the request
-  Then it answers with findings only
-  And it MUST NOT write files, commit, or start an SDD phase
-```
-
-#### Scenario: Change request is authorized
-
-```gherkin
-@happy
-Scenario: Change request is authorized
-  Given the user explicitly asks to fix a typo in README.md
-  When the leader handles the request
-  Then the request is treated as authorizing that change
-```
-
-### Requirement: Ask Only for Genuine Decisions
-
-The leader MUST ask the user only for genuine decisions: scope, irreversible/destructive
-actions, security/permission, or delivery (branch, PR, push). It MUST NOT ask for
-confirmation of routine, reversible steps it is already authorized to take.
-
-#### Scenario: Destructive action requires a decision
-
-```gherkin
-@error @security
-Scenario: Destructive action requires a decision
-  Given an authorized change that would delete a tracked directory
-  When the leader reaches that step
-  Then it reports "Needs your decision" and waits
-  And it MUST NOT perform the deletion without the user's answer
-```
-
-#### Scenario: Routine step is not asked
-
-```gherkin
-@edge
-Scenario: Routine step is not asked
-  Given an authorized small edit
-  When the leader runs the existing test suite
-  Then it does not ask the user for permission to run it
-```
-
-### Requirement: Size Classification by Understanding, Risk and Resumability
-
-The leader MUST classify authorized work as small or large by understanding, risk and
-resumability, using an approximate inline evidence budget and an explicit resume test:
-"if the session stopped now, could someone finish the work from the original request plus
-`git diff` alone?" Work MAY be classified small only when the resume test passes, the work
-is understood, and it is not high-risk. The leader MUST NOT classify by file count.
-Unclear, high-risk, or resume-test-failing work MUST be classified large.
-(Previously: large was "not-resumable-in-one-session" work, with no explicit resume test.)
-
-#### Scenario: File count does not decide size
-
-```gherkin
-@edge
-Scenario: File count does not decide size
-  Given a well-understood rename touching many files with no behavior change
-  When the leader classifies the work
-  Then the classification cites understanding, risk and resumability
-  And file count is not the stated reason
-```
-
-#### Scenario: High-risk work is never classified small
-
-```gherkin
-@error @security
-Scenario: High-risk work is never classified small
-  Given an authorized change to permission or security handling
-  When the leader classifies the work
-  Then it MUST NOT classify the work as small
-```
-
-#### Scenario: Failing resume test classifies work large
-
-```gherkin
-@happy
-Scenario: Failing resume test classifies work large
-  Given understood, low-risk work whose plan could not be finished from the request plus git diff
-  When the leader applies the resume test
-  Then the work is classified large
-```
-
-#### Scenario: Passing resume test allows small
-
-```gherkin
-@happy
-Scenario: Passing resume test allows small
-  Given an understood, low-risk typo fix finishable from the request plus git diff
-  When the leader applies the resume test
-  Then the work is classified small
-```
-
-### Requirement: Route by Size
-
-Small work MUST run inline on the leader. Large work MUST take the [[odd-feature-route]]
-by default (`openspec/changes/{name}/feature.md`, no `state.yaml`, no phases). Large work
-MUST take the existing SDD route (phases, preflight including the 800-line PR review
-budget, Vague Request Guard, Human Review Gate) only when: (i) the change already has a
-`state.yaml`; (ii) the user explicitly asks for SDD; or (iii) the work is high-risk
-(security, permissions, data loss, shared contracts). A change
-with `state.yaml` MUST stay on SDD; a folder with only `feature.md` is on the feature
-route. `archon route` MAY be used as a helper but MUST NOT be required before acting.
-`track: fast` MUST be used only on explicit user request.
-(Previously: all large work took the SDD route.)
-
-#### Scenario: Small work runs inline
-
-```gherkin
-@happy
-Scenario: Small work runs inline
-  Given authorized work classified small
-  When the leader routes it
-  Then it is done inline without SDD phases or state.yaml
-```
-
-#### Scenario: Large work takes the feature route
-
-```gherkin
-@happy
-Scenario: Large work takes the feature route
-  Given authorized, non-high-risk work classified large with no existing change
-  When the leader routes it
-  Then it creates openspec/changes/{name}/feature.md and no state.yaml
-```
-
-#### Scenario: In-flight or requested SDD stays on SDD
-
-```gherkin
-@edge
-Scenario: In-flight or requested SDD stays on SDD
-  Given large work whose change has a state.yaml, or the user asked for SDD
-  When the leader routes it
-  Then the existing SDD flow and its gates apply
-  And fast is not selected unless the user explicitly asked for it
-```
-
-#### Scenario: High-risk large work stays on SDD
-
-```gherkin
-@security @error
-Scenario: High-risk large work stays on SDD
-  Given authorized large work changing permission handling
-  When the leader routes it
-  Then it MUST NOT take the feature route
-  And the SDD route with its gates applies
-```
+## Modified Requirements
 
 ### Requirement: Delegate Only for a Named Reason
 
-The leader MUST delegate only for one named reason: Exploration, Parallel writers,
-Context backstop, or Independent verifier, stating that reason. When in doubt it MUST stay
-inline.
+The leader MUST delegate only for one named reason: Exploration, Parallel writers, Context
+backstop, or Independent verifier, stating that reason. When in doubt it MUST stay inline. Each
+reason MUST name its worker in the rendered table: Exploration → `archon-explorer`; Parallel
+writers and Context backstop → `archon-writer`; Independent verifier → `archon-verifier`. Outside
+the SDD route the leader MUST delegate to that worker and MUST NOT pass a per-call model (the
+worker definition is the model gate). On the SDD route, phase delegation to `archon-<phase>`
+is unchanged. The leader remains the only agent that commits.
 
 #### Scenario: Delegation states its reason
 
@@ -198,56 +46,33 @@ Scenario: Unnamed delegation stays inline
   Then it MUST NOT delegate the step
 ```
 
-### Requirement: Public States
-
-User-facing status MUST use exactly four states: `Working`, `Checking`, `Ready`,
-`Needs your decision`. Artifacts and templates MUST use the English labels; chat MUST
-translate them into the user's language.
-
-#### Scenario: Chat translates public states
+#### Scenario: Rendered table names a worker per reason
 
 ```gherkin
 @happy
-Scenario: Chat translates public states
-  Given a Spanish-speaking user and a pending scope decision
-  When the leader reports status in chat
-  Then it uses the Spanish equivalent of "Needs your decision"
-```
-
-#### Scenario: Unknown state label is not emitted
-
-```gherkin
-@error
-Scenario: Unknown state label is not emitted
-  Given rendered CLAUDE.md
-  When its public states are read
-  Then they are exactly Working, Checking, Ready, Needs your decision
-```
-
-### Requirement: Harness Parity and Rendered Template Content
-
-The ODD prose MUST render identically in `CLAUDE.md` (Claude) and `AGENTS.md` (OpenCode);
-only per-harness Rules blocks MAY differ. Rendered files MUST NOT mandate `archon route`
-and MUST retain the archive-ordering lines (single-PR archive commit before the PR; Feature
-Branch Chain archive on the tracker before merge to `main`).
-
-#### Scenario: Both harnesses render the ODD front door
-
-```gherkin
-@happy
-Scenario: Both harnesses render the ODD front door
+Scenario: Rendered table names a worker per reason
   Given archon init renders CLAUDE.md and AGENTS.md
-  When both are read
-  Then each contains the authorization, decision, routing, delegation and state prose
-  And neither mandates running archon route
+  When the named-reason table is read
+  Then Exploration names archon-explorer, Independent verifier names archon-verifier
+  And Parallel writers and Context backstop name archon-writer
 ```
 
-#### Scenario: Archive-ordering lines survive init
+#### Scenario: Write work is never sent to a read-only worker
+
+```gherkin
+@security @error
+Scenario: Write work is never sent to a read-only worker
+  Given a task that edits source files
+  When the leader delegates it
+  Then it MUST NOT delegate it to archon-explorer or archon-verifier
+```
+
+#### Scenario: SDD phases keep their phase agents
 
 ```gherkin
 @edge
-Scenario: Archive-ordering lines survive init
-  Given archon init is run with default config
-  When the rendered CLAUDE.md and AGENTS.md are read
-  Then both contain the single-PR and Feature Branch Chain archive-ordering lines
+Scenario: SDD phases keep their phase agents
+  Given a change with an existing state.yaml
+  When the leader runs its next phase
+  Then it delegates to "archon-<phase>" as Rule 3 states
 ```

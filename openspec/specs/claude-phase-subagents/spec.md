@@ -1,25 +1,32 @@
-# Delta for claude-phase-subagents
+# claude-phase-subagents Specification
 
-This delta adds `judge` to the set of phases the claude codegen path emits, so
-`.claude/agents/archon-judge.md` becomes a frontmatter-pinned hard gate. Judge is
-NOT a generic `sdd-<phase>` executor: it has no `sdd-judge` skill, so its emitted
-body is a special thin wrapper rather than a pointer to a `skills/sdd-judge/SKILL.md`
-that doesn't exist. The body runs a single focused review with two parts: the
-native `code-review` skill for code quality, and the judge's own read of the
-change's spec and design for compliance and coherence. (Previously: the body
-instead delegated a dual review to `judgment-day`; see `harness-judge`'s
-single-focused-judge delta and its later code-review-delegation delta.)
+<!-- [[claude-phase-subagents]] · [[odd-role-workers]] · [[model-ref]] · Gherkin: [claude-phase-subagents.feature](claude-phase-subagents.feature) -->
 
-## MODIFIED Requirements
+## Purpose
+
+`archon-<phase>` agents stay emitted for the SDD route (until slice 5), but their model now
+derives through the phase's role (see [[model-ref]]). The Phase Models block adds the workers.
+The "Functional agent body" and "judge is a valid configurable phase" requirements are
+unchanged. A phase-only config produces byte-identical phase files.
+
+## Requirements
+
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Per-phase agent file emission | MUST |
+| 2 | Judge model resolution mirrors verify | MUST |
+| 3 | CLAUDE.md Phase Models lists judge | MUST |
+
+## Modified Requirements
 
 ### Requirement: Per-phase agent file emission
 
-The writer MUST write one file `.claude/agents/archon-<phase>.md` for each phase
-returned by `config.ResolvePhaseModels(cfg.Models)` (chain `Phases[phase]`→`Default`,
-omit-when-empty). Because `judge` is now part of `config.PhaseOrder`, a resolvable
-`judge` model MUST produce `.claude/agents/archon-judge.md`. A phase with no
-resolvable model MUST NOT produce a file.
-(Previously: `judge` was excluded from `PhaseOrder`, so `archon-judge.md` MUST NOT be written.)
+The writer MUST write one file `.claude/agents/archon-<phase>.md` for each phase returned by
+`config.ResolvePhaseModels(cfg.Models)` (chain `Phases[phase]`→`Roles[role(phase)]`→`Default`,
+omit-when-empty). Because `judge` is part of `config.PhaseOrder`, a resolvable `judge` model
+MUST produce `.claude/agents/archon-judge.md`. A phase with no resolvable model MUST NOT
+produce a file. With no `roles` configured, every phase file MUST be byte-identical to the
+output before roles existed.
 
 #### Scenario: Init writes an agent file per resolvable phase
 
@@ -40,6 +47,26 @@ Scenario: A phase with no resolvable model is omitted
   When the user runs "archon init --agent claude"
   Then ".claude/agents/archon-spec.md" is written
   And no agent file is written for any phase ResolvePhaseModels omits
+```
+
+#### Scenario: Roles-only config derives phase models
+
+```gherkin
+Scenario: Roles-only config derives phase models
+  Given a claude project with only models.roles.writer "anthropic/claude-sonnet-5"
+  When the user runs "archon init --agent claude"
+  Then ".claude/agents/archon-design.md" frontmatter "model" equals "claude-sonnet-5"
+  And no file is written for explore, verify or judge
+```
+
+#### Scenario: Phase-only config keeps phase files byte-identical
+
+```gherkin
+@security @edge
+Scenario: Phase-only config keeps phase files byte-identical
+  Given a claude project with models.phases set and no models.roles
+  When init writes the claude agents
+  Then every archon-<phase>.md MUST NOT differ from the output before roles existed
 ```
 
 ### Requirement: Functional agent body
@@ -82,17 +109,15 @@ Scenario: Judge body delegates code quality to code-review
   And the body does not reference "skills/sdd-judge/SKILL.md"
 ```
 
-## ADDED Requirements
-
 ### Requirement: Judge model resolution mirrors verify
 
-`judge` MUST be a resolvable phase whose default model mirrors `verify`. The
-`--model-judge` init flag MUST set `models.phases.judge`; when the flag is omitted it
-MUST default to verify's configured value so judge resolves to the same model as
-verify. When `models.phases.judge` is unset, `config.ResolvePhaseModels` MUST fall
-back to `models.default` (omitting judge only when neither yields a model), identical
-to every other phase. The resolved judge model MUST appear in frontmatter as the bare
-model id (no `<provider>/` prefix), matching the bare-id rule applied to all
+`judge` MUST be a resolvable phase whose default model mirrors `verify`. The `--model-judge`
+init flag MUST set `models.phases.judge`; when the flag is omitted it MUST default to verify's
+configured flag value so judge resolves to the same model as verify. When
+`models.phases.judge` is unset, `config.ResolvePhaseModels` MUST fall back to
+`models.roles.verifier`, then `models.default` (omitting judge only when none yields a model),
+identical to every other phase. The resolved judge model MUST appear in frontmatter as the
+bare model id (no `<provider>/` prefix), matching the bare-id rule applied to all
 `archon-<phase>.md` files.
 
 #### Scenario: Judge defaults to the verify model
@@ -105,12 +130,22 @@ Scenario: Judge defaults to the verify model
   And the model value contains no "/" provider prefix
 ```
 
+#### Scenario: Judge falls back to the verifier role
+
+```gherkin
+@edge
+Scenario: Judge falls back to the verifier role
+  Given models.phases.judge is empty and models.roles.verifier is "anthropic/claude-opus-5"
+  When init writes the claude agents
+  Then ".claude/agents/archon-judge.md" frontmatter "model" equals "claude-opus-5"
+```
+
 #### Scenario: Judge falls back to the default model
 
 ```gherkin
 @edge
 Scenario: Judge falls back to the default model
-  Given models.phases.judge is empty and models.default is provider "anthropic" model "claude-opus-4-8"
+  Given models.phases.judge and models.roles.verifier are empty and models.default is provider "anthropic" model "claude-opus-4-8"
   When init writes the claude agents
   Then ".claude/agents/archon-judge.md" frontmatter "model" equals "claude-opus-4-8"
 ```
@@ -125,41 +160,24 @@ Scenario: Re-init regenerates archon-judge idempotently
   Then ".claude/agents/archon-judge.md" is byte-identical to the previous run
 ```
 
-### Requirement: judge is a valid configurable phase
-
-`judge` MUST be a member of `config.ValidPhases` and `config.PhaseOrder`. `archon
-config get models.phases.judge` and `archon config set models.phases.judge <model>`
-MUST be accepted (no "unknown phase" error), and the value MUST round-trip through
-config serialization and `Config.Clone()`. Adding `judge` MUST NOT alter the SDD phase
-ORDER or the `harness-workflow` state-machine sequence.
-
-#### Scenario: config set then get round-trips the judge model
+#### Scenario: Explicit judge phase is never overridden by the role
 
 ```gherkin
-Scenario: config set then get round-trips the judge model
-  Given an initialized claude project
-  When the user runs "archon config set models.phases.judge claude-opus-4-8"
-  And the user runs "archon config get models.phases.judge"
-  Then the reported value equals "claude-opus-4-8"
-  And neither command reports an unknown-phase error
-```
-
-#### Scenario: judge model survives clone and serialization
-
-```gherkin
-@edge
-Scenario: judge model survives clone and serialization
-  Given models.phases.judge set to provider "anthropic" model "claude-opus-4-8"
-  When the config is cloned and serialized then reloaded
-  Then models.phases.judge resolves to "claude-opus-4-8"
+@security @edge
+Scenario: Explicit judge phase is never overridden by the role
+  Given models.phases.judge "anthropic/claude-sonnet-5" and models.roles.verifier "anthropic/claude-opus-5"
+  When init writes the claude agents
+  Then archon-judge.md frontmatter "model" MUST NOT equal "claude-opus-5"
 ```
 
 ### Requirement: CLAUDE.md Phase Models lists judge
 
-The generated `CLAUDE.md` "## Phase Models" block, derived from `config.PhaseOrder`,
-MUST include a `judge` line showing the resolved judge model (e.g.
-`judge → claude-opus-4-8` when judge mirrors verify). The block MUST keep naming the
-`archon-<phase>` subagents as the binding hard gate.
+The generated `CLAUDE.md` "## Phase Models" block, derived from `config.PhaseOrder`, MUST
+include a `judge` line showing the resolved judge model (e.g. `judge → claude-opus-4-8` when
+judge mirrors verify). The block MUST keep naming the `archon-<phase>` subagents as the binding
+hard gate. When any role resolves, `CLAUDE.md` MUST also render the Workers block defined in
+[[odd-role-workers]], listing `archon-explorer`, `archon-writer`, `archon-verifier` with their
+resolved models.
 
 #### Scenario: CLAUDE.md Phase Models includes the judge row
 
@@ -169,4 +187,24 @@ Scenario: CLAUDE.md Phase Models includes the judge row
   When init writes CLAUDE.md
   Then its "Phase Models" block lists "judge" with model "claude-opus-4-8"
   And the block still names the "archon-<phase>" subagents as the binding
+```
+
+#### Scenario: CLAUDE.md lists the workers
+
+```gherkin
+Scenario: CLAUDE.md lists the workers
+  Given a claude project where every role resolves
+  When init writes CLAUDE.md
+  Then it lists archon-explorer, archon-writer and archon-verifier with their models
+```
+
+#### Scenario: Workers never replace the phase gate
+
+```gherkin
+@security @edge
+Scenario: Workers never replace the phase gate
+  Given a claude project with roles and phases resolved
+  When init writes CLAUDE.md
+  Then Rule 3 still names "archon-<phase>" as the SDD delegation target
+  And it MUST NOT name a worker as an SDD phase target
 ```

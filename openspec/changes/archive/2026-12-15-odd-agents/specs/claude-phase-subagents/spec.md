@@ -1,19 +1,23 @@
-# Delta for claude-phase-subagents
+# claude-phase-subagents Specification
 
 <!-- [[claude-phase-subagents]] · [[odd-role-workers]] · [[model-ref]] · [proposal](../../proposal.md) · Gherkin: [claude-phase-subagents.feature](claude-phase-subagents.feature) -->
+
+## Purpose
 
 `archon-<phase>` agents stay emitted for the SDD route (until slice 5), but their model now
 derives through the phase's role (see [[model-ref]]). The Phase Models block adds the workers.
 The "Functional agent body" and "judge is a valid configurable phase" requirements are
 unchanged. A phase-only config produces byte-identical phase files.
 
-| Requirement | Delta | Sub-slice |
-|-------------|-------|-----------|
-| Per-phase agent file emission | MODIFIED | 3a (resolution), 3b (writer tests) |
-| Judge model resolution mirrors verify | MODIFIED | 3a |
-| CLAUDE.md Phase Models lists judge | MODIFIED | 3b |
+## Requirements
 
-## MODIFIED Requirements
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Per-phase agent file emission | MUST |
+| 2 | Judge model resolution mirrors verify | MUST |
+| 3 | CLAUDE.md Phase Models lists judge | MUST |
+
+## Modified Requirements
 
 ### Requirement: Per-phase agent file emission
 
@@ -23,7 +27,6 @@ omit-when-empty). Because `judge` is part of `config.PhaseOrder`, a resolvable `
 MUST produce `.claude/agents/archon-judge.md`. A phase with no resolvable model MUST NOT
 produce a file. With no `roles` configured, every phase file MUST be byte-identical to the
 output before roles existed.
-(Previously: the chain was `Phases[phase]`→`Default`.)
 
 #### Scenario: Init writes an agent file per resolvable phase
 
@@ -76,7 +79,6 @@ configured flag value so judge resolves to the same model as verify. When
 identical to every other phase. The resolved judge model MUST appear in frontmatter as the
 bare model id (no `<provider>/` prefix), matching the bare-id rule applied to all
 `archon-<phase>.md` files.
-(Previously: unset `models.phases.judge` fell back directly to `models.default`.)
 
 #### Scenario: Judge defaults to the verify model
 
@@ -136,7 +138,6 @@ judge mirrors verify). The block MUST keep naming the `archon-<phase>` subagents
 hard gate. When any role resolves, `CLAUDE.md` MUST also render the Workers block defined in
 [[odd-role-workers]], listing `archon-explorer`, `archon-writer`, `archon-verifier` with their
 resolved models.
-(Previously: the block listed phases only; no workers.)
 
 #### Scenario: CLAUDE.md Phase Models includes the judge row
 

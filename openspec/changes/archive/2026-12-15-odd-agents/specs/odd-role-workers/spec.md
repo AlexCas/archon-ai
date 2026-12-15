@@ -12,20 +12,20 @@ no Engram).
 
 ## Requirements
 
-| # | Requirement | Strength | Sub-slice |
-|---|-------------|----------|-----------|
-| 1 | Role Vocabulary and Phase Mapping | MUST | 3a |
-| 2 | Role Model Resolution | MUST | 3a |
-| 3 | Role Config CLI Keys | MUST | 3a |
-| 4 | Role Init Flags and Phase-Flag Deprecation | MUST / SHOULD | 3a |
-| 5 | Status and HasAny Include Roles | MUST | 3a |
-| 6 | Route Token Word Boundary | MUST | 3a |
-| 7 | Claude Worker Emission | MUST | 3b |
-| 8 | OpenCode Worker Emission | MUST | 3b |
-| 9 | Worker Tool Limits | MUST | 3b |
-| 10 | Worker Contract | MUST | 3b |
-| 11 | Workers Prose Block | MUST | 3b |
-| 12 | Both Write Paths Emit Workers | MUST | 3b |
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Role Vocabulary and Phase Mapping | MUST |
+| 2 | Role Model Resolution | MUST |
+| 3 | Role Config CLI Keys | MUST |
+| 4 | Role Init Flags and Phase-Flag Deprecation | MUST / SHOULD |
+| 5 | Status and HasAny Include Roles | MUST |
+| 6 | Route Token Word Boundary | MUST |
+| 7 | Claude Worker Emission | MUST |
+| 8 | OpenCode Worker Emission | MUST |
+| 9 | Worker Tool Limits | MUST |
+| 10 | Worker Contract | MUST |
+| 11 | Workers Prose Block | MUST |
+| 12 | Both Write Paths Emit Workers | MUST |
 
 ### Requirement: Role Vocabulary and Phase Mapping
 

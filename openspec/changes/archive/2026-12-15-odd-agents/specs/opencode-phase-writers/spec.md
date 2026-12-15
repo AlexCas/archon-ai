@@ -1,21 +1,23 @@
-# Delta for opencode-phase-writers
+# opencode-phase-writers Specification
 
 <!-- [[opencode-phase-writers]] · [[odd-role-workers]] · [[model-ref]] · [proposal](../../proposal.md) · Gherkin: [opencode-phase-writers.feature](opencode-phase-writers.feature) -->
 
+## Purpose
+
 Role workers join the `opencode.json` merge beside the leader and the `archon-<phase>` agents.
 Phase agents keep their fixed shape and `{file:./AGENTS.md}` prompt (unchanged requirement
-"Fixed per-phase subagent shape"); their model now derives through the role. This delta also
-corrects the stale "judge is never in PhaseOrder" wording: judge is emitted when it resolves.
-All requirements: sub-slice **3b**.
+"Fixed per-phase subagent shape"); their model now derives through the role. Judge is emitted when it resolves.
 
-| Requirement | Delta | Sub-slice |
-|-------------|-------|-----------|
-| Per-phase subagent emission | MODIFIED | 3b |
-| Per-phase model is the resolved FullID | MODIFIED | 3b |
-| Whole-merge no-op condition | MODIFIED | 3b |
-| Deterministic output and preservation | MODIFIED | 3b |
+## Requirements
 
-## MODIFIED Requirements
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Per-phase subagent emission | MUST |
+| 2 | Per-phase model is the resolved FullID | MUST |
+| 3 | Whole-merge no-op condition | MUST |
+| 4 | Deterministic output and preservation | MUST |
+
+## Modified Requirements
 
 ### Requirement: Per-phase subagent emission
 
@@ -23,7 +25,7 @@ The writer MUST emit one subagent keyed `archon-<phase>` for each phase returned
 `config.ResolvePhaseModels(cfg.Models)` (chain `Phases[phase]`→`Roles[role(phase)]`→`Default`,
 omit-when-empty), including `archon-judge` when judge resolves. A phase with no resolvable
 model MUST NOT be written.
-(Previously: chain `Phases[phase]`→`Default`, and the text claimed judge was never emitted.)
+(Previously: chain `Phases[phase]`→`Default`.)
 
 #### Scenario: Init writes a subagent per resolvable phase
 
@@ -60,7 +62,6 @@ Scenario: Leader model never feeds phase agents
 
 Each `archon-<phase>` subagent's `model` MUST equal the `PhaseModel.Model` (FullID) that
 `ResolvePhaseModels` produces for that phase — identical to the value in the AGENTS.md advisory.
-(Previously: same rule; the role fallback scenario is new.)
 
 #### Scenario: Subagent model matches the resolved FullID
 
@@ -107,7 +108,6 @@ The merge MUST be a no-op (no `opencode.json` or `.opencode/archon/` file create
 when the leader FullID is empty AND `ResolvePhaseModels` and `ResolveRoleModels` both return
 nothing, or when the agent is not opencode. Otherwise the leader (when its FullID is non-empty),
 all resolvable phase subagents and all resolvable role workers are written.
-(Previously: the condition considered only the leader and phases; no role workers.)
 
 #### Scenario: Nothing configured writes nothing
 
@@ -147,7 +147,6 @@ idempotent (sorted map keys, fixed struct field order, trailing newline, atomic 
 and MUST preserve pre-existing top-level keys and user-defined agents; only `archon-leader`,
 `archon-<phase>` and `archon-<role>` entries are set. Existing `archon-<phase>` entries for
 phases that no longer resolve MUST NOT be deleted.
-(Previously: only `archon-leader` and `archon-<phase>` entries were set; no prompt files.)
 
 #### Scenario: Re-run is byte-identical and preserves user agents
 

@@ -1,19 +1,23 @@
-# Delta for tui-model-picker
+# tui-model-picker Specification
 
 <!-- [[tui-model-picker]] · [[odd-role-workers]] · [[model-ref]] · [proposal](../../proposal.md) · Gherkin: [tui-model-picker.feature](tui-model-picker.feature) -->
+
+## Purpose
 
 The Models tab shows the three role rows always, legacy phase rows only when configured, and
 never deletes phase entries the user did not touch. The picker, free-form, Esc, cache-warning,
 leader-row and sorted-list requirements are unchanged and apply to role rows too. Save-path
-worker emission lives in [[odd-role-workers]] (3b). Rows: sub-slice **3c**.
+worker emission lives in [[odd-role-workers]].
 
-| Requirement | Delta | Sub-slice |
-|-------------|-------|-----------|
-| Role rows always shown | ADDED | 3c |
-| Legacy phase rows only when configured | ADDED | 3c |
-| Untouched legacy values are preserved | MODIFIED | 3c |
+## Requirements
 
-## ADDED Requirements
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Role rows always shown | MUST |
+| 2 | Legacy phase rows only when configured | MUST |
+| 3 | Untouched legacy values are preserved | MUST |
+
+## Added Requirements
 
 ### Requirement: Role rows always shown
 
@@ -107,8 +111,6 @@ A row the user does not re-pick or edit MUST be written back to config verbatim 
 an untouched value. Clearing deletes only the entry of the row the user cleared; a phase or
 role entry the user did not touch MUST NOT be deleted, and a config with no roles saved
 without role edits MUST round-trip byte-identical.
-(Previously: preservation covered Default, Leader and phase rows; no roles, no
-untouched-entry deletion guard.)
 
 #### Scenario: Untouched legacy ModelRef preserved verbatim
 
