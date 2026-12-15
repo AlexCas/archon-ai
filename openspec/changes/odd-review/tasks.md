@@ -89,8 +89,8 @@ Branch `feature/odd-review-4a-1b` from `feature/odd-review-4a-1`.
 
 Branch `feature/odd-review-4a2-assess` from 4a-1b.
 
-- [ ] 3.1 RED `internal/review/touched_test.go`: `diff-tree -r -z --raw -M -C` both sides of `R`/`C` records and deletions; slash-normalize (`\` -> `/`) and lowercase; rename out of a sensitive directory keeps the old side touched; symlink with target inside root becomes touched with reason `symlink target of <link>`; outside/absolute -> not fully assessable; binary and submodule handling; unusual file names via `-z`.
-- [ ] 3.2 GREEN `internal/review/touched.go` (new): raw diff parse, symlink target resolution with `path.Clean`, normalization, caps (2,000 paths). Run `go test ./internal/review/...`.
+- [x] 3.1 RED `internal/review/touched_test.go`: `diff-tree -r -z --raw -M -C` both sides of `R`/`C` records and deletions; slash-normalize (`\` -> `/`) and lowercase; rename out of a sensitive directory keeps the old side touched; symlink with target inside root becomes touched with reason `symlink target of <link>`; outside/absolute -> not fully assessable; binary and submodule handling; unusual file names via `-z`.
+- [x] 3.2 GREEN `internal/review/touched.go` (new): raw diff parse, symlink target resolution with `path.Clean`, normalization, caps (2,000 paths). Run `go test ./internal/review/...`.
 
 ## Phase 4: 4a-2 commit 2 `feat(review): classifier, tier and lens plan` (~320)
 
