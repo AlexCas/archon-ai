@@ -6,10 +6,10 @@
 
 | Field | Value |
 |-------|-------|
-| Estimated changed lines | ~3,300 authored (4a-1 ~630, 4a-2 ~740, 4b-1 ~840, 4b-2 ~540, 4c ~590); spec deltas, SDD artifacts and repo re-renders excluded |
+| Estimated changed lines | ~3,760 authored (4a-1 ~664, 4a-1b ~390, 4a-2 ~740, 4b-1 ~840, 4b-2 ~540, 4c ~590); spec deltas, SDD artifacts and repo re-renders excluded |
 | 400-line budget risk | High (total); each PR at or under the 800-line budget, 4b-1 needs its fallback (see below) |
 | Chained PRs recommended | Yes |
-| Suggested split | 4a-1 freeze -> 4a-2 classify+CLI -> 4b-1 records+verdict -> 4b-2 correction+config+guard -> 4c lenses+summary+prose |
+| Suggested split | 4a-1 runner+range freeze -> 4a-1b worktree freeze+diff -> 4a-2 classify+CLI -> 4b-1 records+verdict -> 4b-2 correction+config+guard -> 4c lenses+summary+prose |
 | Delivery strategy | auto-chain |
 | Chain strategy | feature-branch-chain |
 
@@ -22,15 +22,16 @@ Chain strategy: feature-branch-chain
 
 | Unit | Goal | PR (branch -> base) | Est. (authored) | Notes |
 |------|------|---------------------|-----------------|-------|
-| 4a-1 | Hardened runner, temp-repo helper, candidate freeze, `review.Diff` | PR 1: `feature/odd-review-4a1-freeze` -> `feature/odd-review` (tracker, cut from `master`) | ~630 | design said ~590; `review.Diff` library (~40) placed here, where the freeze it reuses lives |
-| 4a-2 | Touched paths, classifier, tier, lens plan, `assess` and `diff` verbs, exit codes | PR 2: `feature/odd-review-4a2-assess` -> 4a-1 branch | ~740 | least slack in 4a; fallback 2 |
-| 4b-1 | Record store, findings validation, verdict, `start`/`record`/`status`/`verify`, base_ref wiring into `diff` | PR 3: `feature/odd-review-4b1-records` -> 4a-2 branch | ~840 with wiring, ~760 after fallback 1 | over budget unless `status` moves (see below) |
-| 4b-2 | `correct`, `--restart`, `review:` config, update comment, guard | PR 4: `feature/odd-review-4b2-correction` -> 4b-1 branch | ~540 (~620 if `status` moves in) | |
-| 4c | Lens prompts, `prompt`/`summary` verbs, leader prose, 4 skills, pinned tests | PR 5: `feature/odd-review-4c-integration` -> 4b-2 branch | ~590 | |
+| 4a-1 | Hardened runner, temp-repo helper, range candidate freeze | PR 1: `feature/odd-review-4a-1` -> `feature/odd-review` (tracker, cut from `master`) | ~664 (measured) | the original 4a-1 measured 951 authored lines (over budget); user-approved Option A split it in two |
+| 4a-1b | Worktree candidate freeze (temp object dir + temp index), `review.Diff`, remaining assessability reasons, symlinked-parent fix | PR 2: `feature/odd-review-4a-1b` -> 4a-1 branch | ~390 (measured) | includes the `@security` fix: a tracked path under a symlinked parent directory is never read (reason, not assessable) |
+| 4a-2 | Touched paths, classifier, tier, lens plan, `assess` and `diff` verbs, exit codes | PR 3: `feature/odd-review-4a2-assess` -> 4a-1b branch | ~740 | least slack in 4a; fallback 2 |
+| 4b-1 | Record store, findings validation, verdict, `start`/`record`/`status`/`verify`, base_ref wiring into `diff` | PR 4: `feature/odd-review-4b1-records` -> 4a-2 branch | ~840 with wiring, ~760 after fallback 1 | over budget unless `status` moves (see below) |
+| 4b-2 | `correct`, `--restart`, `review:` config, update comment, guard | PR 5: `feature/odd-review-4b2-correction` -> 4b-1 branch | ~540 (~620 if `status` moves in) | |
+| 4c | Lens prompts, `prompt`/`summary` verbs, leader prose, 4 skills, pinned tests | PR 6: `feature/odd-review-4c-integration` -> 4b-2 branch | ~590 | |
 
-Merge order 4a-1, 4a-2, 4b-1, 4b-2, 4c, each into its predecessor; only the tracker merges to `master`. Archive-before-PR applies, so Stacked-to-Main is excluded by the Convergence Gate.
+Merge order 4a-1, 4a-1b, 4a-2, 4b-1, 4b-2, 4c, each into its predecessor; only the tracker merges to `master`. Archive-before-PR applies, so Stacked-to-Main is excluded by the Convergence Gate.
 
-**Cumulative check** (design vs this plan): design 590 + 740 + 800 + 540 + 590 = 3,260. Plan: 630 + 740 + 840 + 540 + 590 = 3,340, or 3,340 with `status` moved (the lines only change PR). The +80 vs design is +40 for `review.Diff` placement (4a-1) and +40 for the `base_ref` wiring (4b-1). Running totals after each PR: 630, 1,370, 2,210, 2,750, 3,340. The design's own calibration (odd-agents 0-20% over) puts the worst case near 3,900; re-measure with `git diff --shortstat` after every commit.
+**Cumulative check** (design vs this plan): design 590 + 740 + 800 + 540 + 590 = 3,260. Plan: 664 + 390 + 740 + 840 + 540 + 590 = 3,764, or 3,764 with `status` moved (the lines only change PR). The +~500 vs design is the measured freeze (1,054 vs 590: hardened runner tests, worktree freeze with empty-index construction, one-by-one hashing of awkward names, `review.Diff`, and the symlinked-parent fix) plus +40 for the `base_ref` wiring (4b-1). Running totals after each PR: 664, 1,054, 1,794, 2,634, 3,174, 3,764. The design's own calibration (odd-agents 0-20% over) puts the worst case near 3,900; re-measure with `git diff --shortstat` after every commit.
 
 **4b-1 wiring effect.** The design says 4b-1 "wires the record's `base_ref` into `diff`" with `status`. That is ~25 code lines (`resolveBase(record)` shared by `diff`, `status`, `prompt`; a stored-literal-ref-no-longer-resolves path) plus ~15 test lines, so 4b-1 goes from ~800 to ~840, which breaks the 800 budget. **Fallback (pre-agreed, plan it up front):** if the running total after commit 2 of 4b-1 exceeds 800, move `status` (cmd + tests, ~80, tasks 7.7-7.8) to 4b-2 (4b-2 becomes ~620). The wiring stays in 4b-1 because `diff` already exists and the `Burned`/base scenarios depend on it; `resolveBase` is shared so `status` reuses it unchanged when it lands.
 
@@ -55,30 +56,38 @@ Decisions (user, 2026-12-15):
 
 Assumptions:
 
-4. `diff` library (`review.Diff`) lives in 4a-1 (design listed it with `candidate.go` but budgeted it nowhere); the verb stays in 4a-2.
+4. `diff` library (`review.Diff`) lives in 4a-1b (design listed it with `candidate.go` but budgeted it nowhere); the verb stays in 4a-2.
 5. Help text carrying the authority-limit sentence ships in 4b-1 (requirement 18 lists "4b help/status"); the `limits` JSON field ships in 4a-2.
 
 ## Phase 1: 4a-1 commit 1 `feat(review): hardened git runner and temp-repo helper` (~260)
 
-Branch `feature/odd-review-4a1-freeze` from `feature/odd-review`.
+Branch `feature/odd-review-4a-1` from `feature/odd-review`.
 
 - [ ] 1.1 RED `internal/review/git_test.go`: env scrub (every inherited `GIT_*` dropped, own keys set, `GIT_CONFIG_NOSYSTEM=1`, `GIT_NO_REPLACE_OBJECTS=1`), argv `-c` overrides, temp hooks dir `0700` removed on exit, `-z` parsing of newline/quote/non-ASCII file names, `--no-ext-diff --no-textconv --no-color` for the diff family.
 - [ ] 1.2 RED `internal/review/git_test.go`: repo config `diff.external`, `diff.x.textconv`, `filter.x.clean` (+ `.gitattributes`), `core.fsmonitor`, `core.hooksPath` point to marker scripts; every runner call leaves no marker; `git replace HEAD <other>` does not change resolved head/tree.
 - [ ] 1.3 GREEN `internal/review/gittest/gittest.go` (new): `New(t)` temp repo with isolated env, commit helper, marker helper, `t.Skip` when git is absent.
 - [ ] 1.4 GREEN `internal/review/git.go` (new): hardened runner (env scrub, `-c` overrides, temp hooks dir, `-z`), typed errors. Run `go test ./internal/review/...`.
 
-## Phase 2: 4a-1 commit 2 `feat(review): freeze range and worktree candidates` (~370)
+## Phase 2: 4a-1 commit 2 `feat(review): freeze range candidates` (~330)
 
 - [ ] 2.1 RED `internal/review/candidate_test.go`: range freeze to full SHAs at merge-base; detached HEAD freezes; unborn HEAD, non-git directory, `git` missing on PATH give `none` with reason; default-branch order (`origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`); no default found gives `none` suggesting `--base`.
-- [ ] 2.2 RED `internal/review/candidate_test.go`: `--base` rejected when empty, starting with `-`, or containing whitespace/control chars (`--output=<tmp>/x` file never created); valid ref resolves via `REF^{commit}`; no API accepts a candidate id; stored `base_ref` re-resolution (`default` or literal) and `stored base_ref <REF> no longer resolves` -> `none`, never default.
-- [ ] 2.3 RED `internal/review/candidate_test.go`: worktree freeze with untracked file in the candidate, real `.git/index` bytes identical before/after, deleted file, exec bit, symlink never followed (`Readlink`), tracked gitlink keeps staged SHA, `.archon/reviews/**` excluded, kind `range` vs `worktree`, id = SHA-256 of `archon-review/v1\n<base>\n<tree>\n` (committing identical content keeps id; content or base change changes it).
-- [ ] 2.4 RED `internal/review/candidate_test.go`: fully-assessable reasons for shallow repo, `160000` on either side, binary (`numstat -\t-`), escaping/absolute symlink, untracked nested repo, content-scan caps, post-freeze git error; each lists a reason and never lowers the tier input.
-- [ ] 2.5 RED `internal/review/candidate_test.go`: `Diff` returns `DiffDataLabel` + patch via `diff-tree -p -M --no-ext-diff --no-textconv --no-color`, label exactly once and fixed, `.archon/reviews` excluded, forged label inside a patch cannot appear as a first line, no frozen candidate returns the `none` error with stdout empty.
-- [ ] 2.6 GREEN `internal/review/candidate.go` (new): `Candidate`, `Freeze`, `ResolveBase(ref|stored)`, temp object dir + temp index worktree tree (`hash-object -w --no-filters`, `update-index --index-info`, `write-tree`), kind, id, assessability reasons, `Diff`, `DiffDataLabel`. Run `go test ./internal/review/...`.
+- [ ] 2.2 RED `internal/review/candidate_test.go`: `--base` rejected when empty, starting with `-`, or containing whitespace/control chars (`--output=<tmp>/x` file never created); valid ref resolves via `REF^{commit}`; an invalid user `--base` returns `ErrInvalidBase` (exit 2 later); no API accepts a candidate id; stored `base_ref` re-resolution (`default` or literal) and `stored base_ref <REF> no longer resolves` -> `none`, never default.
+- [ ] 2.3 RED `internal/review/candidate_test.go`: range id = SHA-256 of `archon-review/v1\n<base>\n<tree>\n` (head not part of it; content or base change changes it); shallow repository is not fully assessable.
+- [ ] 2.4 GREEN `internal/review/candidate.go` (new): `Candidate`, `Freeze(dir, Options{Base, Stored}) *Result{Candidate, NoneReason, Assessable, Reasons}`, `NoCandidateError`/`ErrNoCandidate`, `ValidateBaseRef`, `ErrInvalidBase`, base resolution, id, shallow reason. Run `go test ./internal/review/...`.
+
+## Phase 2b: 4a-1b commit `feat(review): freeze worktree candidates and diff` (~390)
+
+Branch `feature/odd-review-4a-1b` from `feature/odd-review-4a-1`.
+
+- [ ] 2b.1 RED `internal/review/candidate_test.go`: worktree freeze with untracked file in the candidate, real `.git/index` bytes identical before/after, deleted file, exec bit, symlink never followed (`Readlink`), tracked gitlink keeps staged SHA, `.archon/reviews/**` excluded, kind `range` vs `worktree`; committing identical content keeps the id.
+- [ ] 2b.2 RED `internal/review/candidate_test.go`: fully-assessable reasons for `160000` on either side, binary (`numstat -\t-`), escaping/absolute symlink, untracked nested repo, >2000 touched paths (temporary stand-in for the content-scan caps until 4a-2), post-freeze git error; each lists a reason and never lowers the tier input.
+- [ ] 2b.3 RED `internal/review/candidate_test.go`: `Diff` returns `DiffDataLabel` + patch via `diff-tree -p -M --no-ext-diff --no-textconv --no-color`, label exactly once and fixed, `.archon/reviews` excluded, forged label inside a patch cannot appear as a first line, no frozen candidate returns the `none` error with stdout empty.
+- [ ] 2b.4 RED `internal/review/candidate_test.go` (`@security`): a tracked path whose parent directory was replaced by a symlink in the worktree is never followed; content outside the repository is never hashed into the object store; the path is left out and reported as `symlinked parent directory: <path>` (not fully assessable, tier high).
+- [ ] 2b.5 GREEN `internal/review/candidate.go`: worktree tree (temp object dir, EMPTY temp index filled from the real index plus existing untracked files, `hash-object -w --no-filters`, `update-index --index-info`, `write-tree`), kind, assessability reasons, symlinked-parent check, `Diff`, `DiffDataLabel`. Run `go test ./internal/review/...`.
 
 ## Phase 3: 4a-2 commit 1 `feat(review): touched paths with renames, symlinks, binaries` (~200)
 
-Branch `feature/odd-review-4a2-assess` from 4a-1.
+Branch `feature/odd-review-4a2-assess` from 4a-1b.
 
 - [ ] 3.1 RED `internal/review/touched_test.go`: `diff-tree -r -z --raw -M -C` both sides of `R`/`C` records and deletions; slash-normalize (`\` -> `/`) and lowercase; rename out of a sensitive directory keeps the old side touched; symlink with target inside root becomes touched with reason `symlink target of <link>`; outside/absolute -> not fully assessable; binary and submodule handling; unusual file names via `-z`.
 - [ ] 3.2 GREEN `internal/review/touched.go` (new): raw diff parse, symlink target resolution with `path.Clean`, normalization, caps (2,000 paths). Run `go test ./internal/review/...`.
