@@ -133,7 +133,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		// Global keys
 		switch {
-		case key.Matches(msg, defaultKeys.Quit):
+		case key.Matches(msg, defaultKeys.Quit) && !(msg.Type == tea.KeyRunes && m.typingText()):
 			m.quitting = true
 			return m, tea.Quit
 
@@ -230,6 +230,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+// typingText reports whether the active tab has a text field or picker filter
+// focused. Plain letters then belong to that field, so "q" must not quit;
+// ctrl+q still does.
+func (m Model) typingText() bool {
+	switch m.activeTab {
+	case ModelsTab:
+		return m.modelsTab.typingText()
+	case PlaywrightTab:
+		return m.playwrightTab.focused != 0
+	}
+	return false
 }
 
 func (m Model) View() string {

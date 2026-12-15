@@ -165,6 +165,16 @@ func (m *modelsTabState) update(msg tea.Msg) (tea.Cmd, bool) {
 	return nil, true
 }
 
+// typingText reports whether the current mode takes letter keys as text: the
+// free-form and base URL inputs, or the type-to-filter of the pickers.
+func (m *modelsTabState) typingText() bool {
+	switch m.mode {
+	case providerSelect, modelSelect, freeForm, baseURLEdit:
+		return true
+	}
+	return false
+}
+
 func (m *modelsTabState) updateRowNav(key tea.KeyMsg) (tea.Cmd, bool) {
 	switch key.Type {
 	case tea.KeyUp:
