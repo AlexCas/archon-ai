@@ -302,3 +302,47 @@ func TestReviewStatusEscalatedAndNoCandidate(t *testing.T) {
 		t.Errorf("none candidate: %d %s", code, out)
 	}
 }
+
+func failedRepo(t *testing.T) *gittest.Repo {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "start", "--change", "c1"); code != 0 {
+		t.Fatal("start failed")
+	}
+	f := `{"lens":"R1","findings":[{"severity":"blocking","category":"correctness","confidence":"high","file":"db/q.sql","line":1,"text":"bug"}]}`
+	if _, e, code := runReviewIn(t, r.Dir, f, "record", "--change", "c1", "--lens", "R1", "--findings", "-"); code != 0 {
+		t.Fatal(e)
+	}
+	return r
+}
+
+func TestReviewCorrectVerb(t *testing.T) {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1"); code != 8 {
+		t.Fatalf("no record = %d", code)
+	}
+	if _, _, code := runReview(t, r.Dir, "correct"); code != 2 {
+		t.Fatalf("no --change = %d", code)
+	}
+	r = failedRepo(t)
+	r.Write("db/q.sql", "select 2\n")
+	out, _, code := runReview(t, r.Dir, "correct", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "lenses: ") {
+		t.Fatalf("correct = %d %q", code, out)
+	}
+	f := `{"lens":"R1","findings":[{"severity":"blocking","category":"correctness","confidence":"high","file":"db/q.sql","line":1,"text":"bug"}]}`
+	_, _, _ = runReviewIn(t, r.Dir, f, "record", "--change", "c1", "--lens", "R1", "--findings", "-")
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1"); code != 7 {
+		t.Fatalf("second correct = %d", code)
+	}
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1", "--tier", "nope"); code != 2 {
+		t.Fatalf("bad tier = %d", code)
+	}
+}
+
+func TestNoArgsEchoIsBounded(t *testing.T) {
+	r := changedRepo(t)
+	_, errs, code := runReview(t, r.Dir, "status", strings.Repeat("A", 500))
+	if code != 2 || strings.Count(errs, "A") > 40 {
+		t.Fatalf("echo unbounded: %d %d", code, strings.Count(errs, "A"))
+	}
+}

@@ -70,6 +70,63 @@ func Start(dir, change string, o StartOptions) (*Record, error) {
 	return rec, nil
 }
 
+// Correct opens the one bounded correction. It is allowed only when the stored
+// cycle failed on its findings and no correction was used; the live verdict is
+// not consulted because the fix itself changes the candidate. The new cycle
+// re-freezes the candidate, may only raise the tier, and starts with no
+// findings so the full lens set runs again. The old cycle goes to history/.
+func Correct(dir, change, requested string) (*Record, error) {
+	if err := ValidateChange(change); err != nil {
+		return nil, err
+	}
+	if _, err := Raise(Passive, requested); err != nil {
+		return nil, err
+	}
+	old, err := ReadRecord(dir, change)
+	if errors.Is(err, ErrNoRecord) {
+		return nil, fmt.Errorf("%w: no review record; run start", ErrConflict)
+	} else if err != nil {
+		return nil, err
+	}
+	if cycleOutcome(old) != VFail {
+		return nil, fmt.Errorf("%w: no failing cycle to correct", ErrConflict)
+	}
+	if old.Corrections != 0 {
+		return nil, fmt.Errorf("%w: the one correction is used; the user may run start --restart", ErrNeedsDecision)
+	}
+	f, err := freeze(dir, Options{Base: old.BaseRef, Stored: true})
+	if err != nil {
+		return nil, err
+	}
+	if f.g != nil {
+		defer f.g.close()
+	}
+	if f.Candidate == nil {
+		return nil, &NoCandidateError{f.NoneReason}
+	}
+	rep, err := assessIn(f, change, "")
+	if err != nil {
+		return nil, err
+	}
+	floor := rep.Tier
+	if Tier(old.Tier).rank() > floor.rank() {
+		floor = Tier(old.Tier)
+	}
+	tier, err := Raise(floor, requested)
+	if err != nil {
+		return nil, err
+	}
+	rec := &Record{Change: change, BaseRef: old.BaseRef, Candidate: *f.Candidate, Tier: string(tier),
+		Lenses: Plan(tier), Corrections: 1, Findings: map[string][]Finding{}}
+	if _, err := ArchiveRecord(dir, change); err != nil {
+		return nil, err
+	}
+	if err := WriteRecord(dir, rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
 // RecordLens validates and stores the findings of one lens. The verdict is
 // never read from data: it is recomputed from the stored findings.
 func RecordLens(dir, change, lens string, data []byte) error {

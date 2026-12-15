@@ -82,7 +82,11 @@ func verifyExit(v review.Verdict) int {
 
 func noArgs(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return usageErr(fmt.Errorf("%s takes no arguments, got %q", cmd.Name(), args[0]))
+		arg := args[0]
+		if len(arg) > 40 {
+			arg = arg[:40] + "..."
+		}
+		return usageErr(fmt.Errorf("%s takes no arguments, got %q", cmd.Name(), arg))
 	}
 	return nil
 }
@@ -295,6 +299,31 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	status.Flags().StringVar(&tChange, "change", "", "change name (required)")
 	status.Flags().BoolVar(&tJSON, "json", false, "emit JSON")
-	cmd.AddCommand(assess, diff, start, record, verify, status)
+	var cChange, cTier string
+	correct := &cobra.Command{
+		Use:   "correct",
+		Short: "Open the one bounded correction after a failing cycle",
+		Long: long("Allowed once, only after a cycle that failed on its findings. Re-freezes the candidate, may raise the tier, never lowers it, " +
+			"and clears the findings so every lens runs again; the old cycle moves to history. A second failure escalates."),
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireChange(cChange); err != nil {
+				return err
+			}
+			dir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			rec, err := review.Correct(dir, cChange, cTier)
+			if err != nil {
+				return reviewErr(err)
+			}
+			fmt.Fprintf(stdout, "candidate: %s\ntier: %s\nlenses: %s\n", rec.Candidate.ID, rec.Tier, strings.Join(rec.Lenses, ","))
+			return nil
+		},
+	}
+	correct.Flags().StringVar(&cChange, "change", "", "change name (required)")
+	correct.Flags().StringVar(&cTier, "tier", "", "raise the tier: passive|medium|high")
+	cmd.AddCommand(assess, diff, start, record, verify, status, correct)
 	return cmd
 }
