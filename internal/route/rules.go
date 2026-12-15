@@ -76,7 +76,7 @@ var phaseAliases = map[string]string{
 }
 
 // archonAgentRe matches a literal archon-<phase> token, e.g. "archon-design".
-var archonAgentRe = regexp.MustCompile(`archon-(explore|propose|spec|design|tasks|apply|verify|judge|archive)`)
+var archonAgentRe = regexp.MustCompile(`archon-(explore|propose|spec|design|tasks|apply|verify|judge|archive)\b`)
 
 // navigationRe matches a navigation-marker phrase followed by a phase noun,
 // e.g. "lanza el agente de exploracion", "corre el apply", "volvamos al spec",

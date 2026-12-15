@@ -392,6 +392,7 @@ func regenerateTemplate(projectDir string, cfg *config.Config) error {
 		HarnessVersion: cfg.Version,
 		SkillCount:     cfg.SkillCount,
 		PhaseModels:    config.ResolvePhaseModels(cfg.Models),
+		RoleModels:     config.ResolveRoleModels(cfg.Models),
 	}
 
 	var content string

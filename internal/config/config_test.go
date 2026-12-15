@@ -437,3 +437,71 @@ func TestConfig_SlashedScalarRoundtripByteIdentical(t *testing.T) {
 		t.Errorf("a scalar value was rewritten as a mapping:\n%s", got)
 	}
 }
+
+func TestPhaseOnlyConfigByteIdentical(t *testing.T) {
+	want, err := os.ReadFile("testdata/phase_only.yaml") // captured from master before roles existed
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".archon"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".archon", "config.yaml"), want, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := &Config{HomeDir: dir}
+	if err := c.Load(os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Save(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(c.configPath())
+	if string(got) != string(want) {
+		t.Fatalf("phase-only config changed:\n%s", got)
+	}
+	if strings.Contains(string(got), "roles") {
+		t.Error("roles key emitted for empty Roles")
+	}
+}
+
+func TestRolesRoundTrip(t *testing.T) {
+	in := "models:\n    roles:\n        writer: opus\n        verifier:\n            provider: anthropic\n            model: claude-opus-5\n            effort: high\n    phases:\n        apply: anthropic/claude-sonnet-4-6\n"
+	var c Config
+	if err := yaml.Unmarshal([]byte(in), &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Models.Roles["writer"] != (ModelRef{Model: "opus"}) {
+		t.Fatalf("writer = %+v", c.Models.Roles["writer"])
+	}
+	if c.Models.Phases["apply"].FullID() != "anthropic/claude-sonnet-4-6" || len(c.Models.Phases) != 1 {
+		t.Fatalf("phases rewritten: %+v", c.Models.Phases)
+	}
+	out, err := yaml.Marshal(&c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "writer: opus\n") {
+		t.Errorf("scalar not preserved:\n%s", out)
+	}
+	var again Config
+	if err := yaml.Unmarshal(out, &again); err != nil || !reflect.DeepEqual(again.Models, c.Models) {
+		t.Errorf("round trip mismatch: %v", err)
+	}
+}
+
+func TestCloneRoles(t *testing.T) {
+	orig := &Config{Models: ModelConfig{Roles: map[string]ModelRef{"writer": {Provider: "a", Model: "b", Effort: "high", BaseURL: "http://x"}}}}
+	cl := orig.Clone()
+	if !reflect.DeepEqual(cl.Models.Roles, orig.Models.Roles) {
+		t.Fatal("clone differs")
+	}
+	cl.Models.Roles["writer"] = ModelRef{Model: "changed"}
+	if orig.Models.Roles["writer"].Model != "b" {
+		t.Error("clone shares Roles backing map")
+	}
+	if (&Config{}).Clone().Models.Roles != nil {
+		t.Error("nil Roles must stay nil")
+	}
+}

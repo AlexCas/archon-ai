@@ -1014,3 +1014,59 @@ func TestConfigCmd_LeaderSymmetry(t *testing.T) {
 		t.Errorf("status output = %q, want contains %q", statusOutput, "http://localhost:11434/v1")
 	}
 }
+
+func TestConfigCmd_RoleKeys(t *testing.T) {
+	tmpDir := setupProjectWithConfig(t)
+	origDir, _ := os.Getwd()
+	os.Chdir(tmpDir)
+	defer os.Chdir(origDir)
+
+	run := func(args ...string) (string, error) {
+		var stdout, stderr bytes.Buffer
+		root := newRootCmd(&stdout, &stderr)
+		root.SetArgs(append([]string{"config"}, args...))
+		err := root.Execute()
+		return strings.TrimSpace(stdout.String()), err
+	}
+
+	if _, err := run("set", "models.roles.verifier", "anthropic/claude-opus-5"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := run("get", "models.roles.verifier"); got != "anthropic/claude-opus-5" {
+		t.Errorf("get = %q", got)
+	}
+
+	// set keeps base_url
+	if _, err := run("set", "models.roles.writer.base_url", "http://localhost:11434"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("set", "models.roles.writer", "ollama/qwen3"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := run("get", "models.roles.writer.base_url"); got != "http://localhost:11434" {
+		t.Errorf("base_url lost: %q", got)
+	}
+
+	list, _ := run("list")
+	if !strings.Contains(list, "models.roles.writer = ollama/qwen3") || !strings.Contains(list, "models.roles.writer.base_url = http://localhost:11434") {
+		t.Errorf("list missing roles:\n%s", list)
+	}
+	if strings.Index(list, "models.roles.writer =") > strings.Index(list, "models.roles.verifier =") {
+		t.Errorf("roles not in RoleOrder:\n%s", list)
+	}
+
+	before, _ := os.ReadFile(filepath.Join(tmpDir, ".archon", "config.yaml"))
+	for _, key := range []string{"models.roles.admin", "models.roles.admin.base_url"} {
+		_, err := run("set", key, "x/y")
+		if err == nil || !strings.Contains(err.Error(), "explorer, writer, verifier") {
+			t.Errorf("set %s err = %v", key, err)
+		}
+	}
+	if _, err := run("get", "models.roles.admin"); err == nil {
+		t.Error("get unknown role must fail")
+	}
+	after, _ := os.ReadFile(filepath.Join(tmpDir, ".archon", "config.yaml"))
+	if string(before) != string(after) {
+		t.Error("config modified by rejected set")
+	}
+}

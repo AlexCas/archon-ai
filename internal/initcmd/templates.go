@@ -51,12 +51,14 @@ Read this first. Every request passes through these steps before any phase work 
 5. **Route.** Small work runs inline on the leader: no phases, no state.yaml, no preflight, no gates. Large work takes the feature route by default (see Feature Route below). Large work takes the SDD route only when (i) there is an existing §state.yaml§, (ii) the user makes an explicit request for SDD, or (iii) it is high-risk work (including shared contracts). A folder that holds only §feature.md§ is on the feature route. Use §track: fast§ only on explicit user request. §archon route '<message>'§ is an optional helper, never a prerequisite.
 6. **Delegate only for a named reason.** State the reason in the handoff. When no named reason applies, do NOT delegate. When in doubt, stay inline.
 
-| Named reason | Delegate when |
-|---|---|
-| Exploration | Broad reading would flood your context |
-| Parallel writers | Independent write sets can proceed at the same time |
-| Context backstop | Your context is nearly exhausted and work remains |
-| Independent verifier | Finished work needs a check that is not self-review |
+| Named reason | Worker | Delegate when |
+|---|---|---|
+| Exploration | §archon-explorer§ | Broad reading would flood your context |
+| Parallel writers | §archon-writer§ | Independent write sets can proceed at the same time |
+| Context backstop | §archon-writer§ | Your context is nearly exhausted and work remains |
+| Independent verifier | §archon-verifier§ | Finished work needs a check that is not self-review |
+
+Outside the SDD route, delegate to the worker in the table and never pass a per-call model; never send write work to §archon-explorer§ or §archon-verifier§ (they are read-only). On the SDD route, Rule 3 applies unchanged. Only the leader commits.
 
 7. **Public states.** Public states: §Working§, §Checking§, §Ready§, §Needs your decision§. Artifacts and templates use these English labels; chat translates them into the user's language.
 
@@ -252,6 +254,20 @@ Each phase runs in its named §archon-<phase>§ subagent. The binding lives in
 {{range .PhaseModels}}- {{.Phase}}: {{.Model}}
 {{end}}{{end}}`
 
+// workersBlock is the Workers section, shared verbatim by both harnesses so
+// parity holds by construction. It renders only when a role resolves.
+const workersBlock = `{{if .RoleModels}}
+## Workers
+
+Outside the SDD route, delegation for a named reason runs in a role worker. The worker's
+agent definition is the model gate; do not pass a per-call model. Workers never commit.
+
+{{range .RoleModels}}- {{.Role}} (§archon-{{.Role}}§): {{.Model}}
+{{end}}
+Cost: ODD delegated work runs on the role model, so every phase that maps to a role shares
+its cost. SDD phases keep the per-phase models listed under Phase Models.
+{{end}}`
+
 const orchestratorStateManagement = `
 ## State Management
 Phase state tracked in: openspec/changes/{change-name}/state.yaml
@@ -260,9 +276,9 @@ Session state tracked in: SESSION_STATUS.md (repo root, archived with the change
 Transitions validated by harness-workflow skill
 `
 
-const agentsTemplate = orchestratorSections + orchestratorRulesOpencode + orchestratorTrailerHead + phaseModelsOpencode + orchestratorStateManagement
+const agentsTemplate = orchestratorSections + orchestratorRulesOpencode + orchestratorTrailerHead + phaseModelsOpencode + workersBlock + orchestratorStateManagement
 
-const claudeTemplate = orchestratorSections + orchestratorRulesClaude + orchestratorTrailerHead + phaseModelsClaude + orchestratorStateManagement
+const claudeTemplate = orchestratorSections + orchestratorRulesClaude + orchestratorTrailerHead + phaseModelsClaude + workersBlock + orchestratorStateManagement
 
 type TemplateData struct {
 	ProjectName    string
@@ -270,6 +286,7 @@ type TemplateData struct {
 	HarnessVersion string
 	SkillCount     int
 	PhaseModels    []config.PhaseModel // ordered, resolved; nil ⇒ block omitted
+	RoleModels     []config.RoleModel  // ordered, resolved; nil ⇒ Workers block omitted
 }
 
 func RenderAgentsMD(data TemplateData) (string, error) {

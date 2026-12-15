@@ -43,7 +43,8 @@ func WriteClaudeAgents(projectDir string, models config.ModelConfig, w io.Writer
 // the terminal UI and errors are propagated via the error return.
 func writeClaudeAgents(projectDir string, models config.ModelConfig, w io.Writer) ([]string, error) {
 	phases := config.ResolvePhaseModels(models)
-	if len(phases) == 0 {
+	roles := config.ResolveRoleModels(models)
+	if len(phases) == 0 && len(roles) == 0 {
 		return nil, nil
 	}
 
@@ -70,7 +71,42 @@ func writeClaudeAgents(projectDir string, models config.ModelConfig, w io.Writer
 		written = append(written, path)
 	}
 
+	// Role workers follow the phase agents. Roles come only from
+	// ResolveRoleModels, so an unknown role key never becomes a file name.
+	for _, rm := range roles {
+		if rm.BaseURL != "" {
+			fmt.Fprintf(w, "warning: role %q has base_url set but agent is \"claude\" — local endpoint ignored; claude agents do not support custom baseURLs\n", rm.Role)
+		}
+		path := filepath.Join(dir, "archon-"+rm.Role+".md")
+		if err := writeFileAtomic(path, renderClaudeWorker(rm)); err != nil {
+			return nil, fmt.Errorf("write worker agent file for %s: %w", rm.Role, err)
+		}
+		written = append(written, path)
+	}
+
 	return written, nil
+}
+
+// renderClaudeWorker produces the fixed-order frontmatter (name, description,
+// model, tool limit) plus the shared worker body for a role worker.
+func renderClaudeWorker(rm config.RoleModel) []byte {
+	content := "---\n"
+	content += "name: archon-" + rm.Role + "\n"
+	content += "description: Archon " + rm.Role + " worker\n"
+	content += "model: " + claudeFrontmatterModel(rm.Model) + "\n"
+	content += claudeWorkerLimits(rm.Role)
+	content += "---\n\n"
+	content += workerBody(rm.Role)
+	return []byte(content)
+}
+
+// writeFileAtomic writes data via a temp file + rename.
+func writeFileAtomic(path string, data []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 // renderClaudeAgent produces the fixed-order YAML frontmatter + functional body

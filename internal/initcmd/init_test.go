@@ -607,7 +607,7 @@ func TestBuildConfig_SecurityFlag(t *testing.T) {
 		{"security off, playwright on", false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := buildConfig("opencode", nil, nil, "", "", nil, tt.playwright, tt.security)
+			cfg := buildConfig("opencode", nil, nil, "", "", nil, nil, tt.playwright, tt.security)
 			if cfg.Security.Enabled != tt.security {
 				t.Errorf("Security.Enabled = %v, want %v", cfg.Security.Enabled, tt.security)
 			}
@@ -687,5 +687,29 @@ func TestRun_RecordsRealFrontmatterVersions(t *testing.T) {
 	}
 	if versions["sdd-noversion"] != "" {
 		t.Errorf("sdd-noversion version = %q, want empty string", versions["sdd-noversion"])
+	}
+}
+
+// ODD workers: init renders the Workers block into the orchestrator file from
+// the same resolved roles it writes as worker agents.
+func TestRun_ClaudeWorkersBlockAndFiles(t *testing.T) {
+	tmpDir := t.TempDir()
+	homeDir := filepath.Join(tmpDir, "home")
+	projectDir := filepath.Join(tmpDir, "project")
+	for _, d := range []string{homeDir, filepath.Join(projectDir, ".claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	embeddedFS := fstest.MapFS{"sdd-init/SKILL.md": &fstest.MapFile{Data: []byte("---\nname: sdd-init\n---\n# Init")}}
+	if _, err := Run(Options{HomeDir: homeDir, ProjectDir: projectDir, Agent: "claude", ModelDefault: "anthropic/claude-sonnet-5", EmbeddedFS: embeddedFS}); err != nil {
+		t.Fatal(err)
+	}
+	md, _ := os.ReadFile(filepath.Join(projectDir, "CLAUDE.md"))
+	if !strings.Contains(string(md), "`archon-writer`): anthropic/claude-sonnet-5") {
+		t.Errorf("CLAUDE.md missing Workers entry:\n%s", md)
+	}
+	if _, err := os.Stat(filepath.Join(projectDir, ".claude", "agents", "archon-writer.md")); err != nil {
+		t.Errorf("worker file missing: %v", err)
 	}
 }

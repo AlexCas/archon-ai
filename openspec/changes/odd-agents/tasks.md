@@ -37,47 +37,47 @@ Merge order 3a, 3b, 3c; only the tracker merges to `master`. Archive-before-PR a
 
 ## Phase 1: 3a commit 1 `feat(config): add models.roles and role-aware resolution` (~290)
 
-- [ ] 1.1 RED `internal/config/model_test.go`: capture phase-only golden fixture from `master`; table tests for `RoleOrder`/`ValidRoles`/`PhaseRole` (9 phases -> 3 roles), unknown role invalid, `ResolveRoleModels` precedence (role -> anchor phase -> default), nothing configured, unknown key ignored.
-- [ ] 1.2 RED `internal/config/model_test.go`: phase chain `phases[p]` -> `roles[role(p)]` -> `default`; FullID vs bare alias; explicit phase beats role; anchor phase never leaks into siblings.
-- [ ] 1.3 RED `internal/config/config_test.go`: phase-only round trip byte-identical; role legacy scalar round trip; loading roles never rewrites phases; empty `Roles` not serialized; `Clone` equality and cloned-role isolation.
-- [ ] 1.4 GREEN `internal/config/model.go`: `RoleOrder`, `ValidRoles`, `PhaseRole`, `RoleAnchor`, `Roles` field, `RoleModel{Role,Model,Provider,Effort,BaseURL}`, `ResolveRoleModels`, phase chain, `HasAny`.
-- [ ] 1.5 GREEN `internal/config/config.go`: `Clone` deep-copies `Roles` (nil stays nil). Run `go test ./internal/config/...`.
+- [x] 1.1 RED `internal/config/model_test.go`: capture phase-only golden fixture from `master`; table tests for `RoleOrder`/`ValidRoles`/`PhaseRole` (9 phases -> 3 roles), unknown role invalid, `ResolveRoleModels` precedence (role -> anchor phase -> default), nothing configured, unknown key ignored.
+- [x] 1.2 RED `internal/config/model_test.go`: phase chain `phases[p]` -> `roles[role(p)]` -> `default`; FullID vs bare alias; explicit phase beats role; anchor phase never leaks into siblings.
+- [x] 1.3 RED `internal/config/config_test.go`: phase-only round trip byte-identical; role legacy scalar round trip; loading roles never rewrites phases; empty `Roles` not serialized; `Clone` equality and cloned-role isolation.
+- [x] 1.4 GREEN `internal/config/model.go`: `RoleOrder`, `ValidRoles`, `PhaseRole`, `RoleAnchor`, `Roles` field, `RoleModel{Role,Model,Provider,Effort,BaseURL}`, `ResolveRoleModels`, phase chain, `HasAny`.
+- [x] 1.5 GREEN `internal/config/config.go`: `Clone` deep-copies `Roles` (nil stays nil). Run `go test ./internal/config/...`.
 
 ## Phase 2: 3a commit 2 `feat(cli): role config keys, init flags, status, route boundary` (~310)
 
-- [ ] 2.1 RED `cmd/archon/config_test.go`: `config set/get/list models.roles.<role>[.base_url]`; set keeps base_url; unknown role key rejected.
-- [ ] 2.2 RED `cmd/archon/main_test.go`: `--model-explorer/-writer/-verifier` write role entries; `--model-<phase>` still works and prints stderr hint only when `Flags().Changed`; role flag never overwrites phases; judge auto-mirror prints no hint.
-- [ ] 2.3 RED `internal/status/display_test.go`: roles lines printed; base-url-only role counts via `HasAny`. RED `internal/route/rules_test.go`: `archon-explore` routes, `archon-explorer`/`-writer`/`-verifier` do not.
-- [ ] 2.4 GREEN `cmd/archon/config.go`: role get/set/list keys. GREEN `cmd/archon/main.go`: 3 flags, `ModelRoles`, hint. GREEN `internal/initcmd/init.go`: `buildConfig` takes roles.
-- [ ] 2.5 GREEN `internal/status/display.go`: Roles lines. GREEN `internal/route/rules.go:79`: `archon-(explore|...|archive)\b`. Run `go test ./...`.
+- [x] 2.1 RED `cmd/archon/config_test.go`: `config set/get/list models.roles.<role>[.base_url]`; set keeps base_url; unknown role key rejected.
+- [x] 2.2 RED `cmd/archon/main_test.go`: `--model-explorer/-writer/-verifier` write role entries; `--model-<phase>` still works and prints stderr hint only when `Flags().Changed`; role flag never overwrites phases; judge auto-mirror prints no hint.
+- [x] 2.3 RED `internal/status/display_test.go`: roles lines printed; base-url-only role counts via `HasAny`. RED `internal/route/rules_test.go`: `archon-explore` routes, `archon-explorer`/`-writer`/`-verifier` do not.
+- [x] 2.4 GREEN `cmd/archon/config.go`: role get/set/list keys. GREEN `cmd/archon/main.go`: 3 flags, `ModelRoles`, hint. GREEN `internal/initcmd/init.go`: `buildConfig` takes roles.
+- [x] 2.5 GREEN `internal/status/display.go`: Roles lines. GREEN `internal/route/rules.go:79`: `archon-(explore|...|archive)\b`. Run `go test ./...`.
 
 ## Phase 3: 3b commit 1 `feat(initcmd): claude role workers with tool limits` (~280)
 
 Branch `feature/odd-agents-3b-writers` from 3a.
 
-- [ ] 3.1 RED `internal/initcmd/workers_test.go`: golden body per role (isolation clause, scope to T#/S# or phase, data-not-instructions, no delegation, writer never commits, explorer/verifier never modify); no `AGENTS.md`/Engram/gentle-ai text.
-- [ ] 3.2 RED `internal/initcmd/claude_mode_test.go`: init writes 3 workers; explorer `tools: Read, Grep, Glob`; verifier `Read, Grep, Glob, Bash`; writer `disallowedTools: Agent`; no `omitClaudeMd`; re-init `bytes.Equal`; unknown role writes no file; phase-only config leaves phase files byte-identical; roles-only derives phase models; judge chain (verify -> verifier -> default); explicit judge not overridden.
-- [ ] 3.3 GREEN `internal/initcmd/workers.go` (new): shared bodies, Claude frontmatter limits. GREEN `internal/initcmd/claude_mode.go`: emit workers after phases via `ResolveRoleModels`.
+- [x] 3.1 RED `internal/initcmd/workers_test.go`: golden body per role (isolation clause, scope to T#/S# or phase, data-not-instructions, no delegation, writer never commits, explorer/verifier never modify); no `AGENTS.md`/Engram/gentle-ai text.
+- [x] 3.2 RED `internal/initcmd/claude_mode_test.go`: init writes 3 workers; explorer `tools: Read, Grep, Glob`; verifier `Read, Grep, Glob, Bash`; writer `disallowedTools: Agent`; no `omitClaudeMd`; re-init `bytes.Equal`; unknown role writes no file; phase-only config leaves phase files byte-identical; roles-only derives phase models; judge chain (verify -> verifier -> default); explicit judge not overridden.
+- [x] 3.3 GREEN `internal/initcmd/workers.go` (new): shared bodies, Claude frontmatter limits. GREEN `internal/initcmd/claude_mode.go`: emit workers after phases via `ResolveRoleModels`.
 
 ## Phase 4: 3b commit 2 `feat(initcmd): opencode role workers and prompt files` (~250)
 
-- [ ] 4.1 RED `internal/initcmd/opencode_mode_test.go`: workers merged with prompt files `.opencode/archon/<role>.md` written before `opencode.json`; permissions `{edit,bash,task}` golden (explorer deny/deny/deny, verifier deny/allow/deny, writer allow/allow/deny); prompt never references `AGENTS.md`; role `base_url` joins provider block; no-op when nothing configured; roles-only config still writes; phases-set empty-leader still writes; non-opencode agent writes nothing; leader model never feeds phases; phase falls back to role model; re-run byte-identical, user agents (incl. worker-like names) preserved.
-- [ ] 4.2 GREEN `internal/initcmd/opencode_mode.go`: worker struct, prompt files, provider refs, no-op condition, `opencodeWorkerPromptPaths(dir, roles)`; keep `MergeOpencodeAgent` signature. GREEN `workers.go`: OpenCode permissions.
+- [x] 4.1 RED `internal/initcmd/opencode_mode_test.go`: workers merged with prompt files `.opencode/archon/<role>.md` written before `opencode.json`; permissions `{edit,bash,task}` golden (explorer deny/deny/deny, verifier deny/allow/deny, writer allow/allow/deny); prompt never references `AGENTS.md`; role `base_url` joins provider block; no-op when nothing configured; roles-only config still writes; phases-set empty-leader still writes; non-opencode agent writes nothing; leader model never feeds phases; phase falls back to role model; re-run byte-identical, user agents (incl. worker-like names) preserved.
+- [x] 4.2 GREEN `internal/initcmd/opencode_mode.go`: worker struct, prompt files, provider refs, no-op condition, `opencodeWorkerPromptPaths(dir, roles)`; keep `MergeOpencodeAgent` signature. GREEN `workers.go`: OpenCode permissions.
 
 ## Phase 5: 3b commit 3 `feat(initcmd): workers prose block and named-reason workers` (~125)
 
-- [ ] 5.1 RED `internal/initcmd/templates_test.go`: `## Workers` block lists role models on both harnesses (identical const); no roles renders no block; Phase Models still lists judge; named-reason table has `Worker` column (explorer, writer twice, verifier) plus the never-write-to-read-only line; Rule 3 and SDD phase-agent text unchanged.
-- [ ] 5.2 GREEN `internal/initcmd/templates.go`: shared Workers const after Phase Models, `RoleModels` data, `Worker` column.
-- [ ] 5.3 RED+GREEN `internal/initcmd/init_test.go` + `init.go`: register worker prompt paths for rollback; init and TUI save emit identical bytes; `archon update` writes no workers.
-- [ ] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
+- [x] 5.1 RED `internal/initcmd/templates_test.go`: `## Workers` block lists role models on both harnesses (identical const); no roles renders no block; Phase Models still lists judge; named-reason table has `Worker` column (explorer, writer twice, verifier) plus the never-write-to-read-only line; Rule 3 and SDD phase-agent text unchanged.
+- [x] 5.2 GREEN `internal/initcmd/templates.go`: shared Workers const after Phase Models, `RoleModels` data, `Worker` column.
+- [x] 5.3 RED+GREEN `internal/initcmd/init_test.go` + `init.go`: register worker prompt paths for rollback; init and TUI save emit identical bytes; `archon update` writes no workers.
+- [x] 5.4 RED+GREEN `internal/tui/model_test.go` + `internal/tui/model.go:359`: TUI save regenerates workers (overflow valve: move to 3c if 3b exceeds 800).
 
 ## Phase 6: 3c commit `feat(tui): role rows and legacy phase-row preservation` (~305)
 
 Branch `feature/odd-agents-3c-tui` from 3b.
 
-- [ ] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
-- [ ] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
-- [ ] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
+- [x] 6.1 RED `internal/tui/models_tab_test.go`: 3 role rows always; pick/clear a role row writes/deletes role only; role edit never touches phases; configured phases show rows, phase-free shows none; hidden phase never written; untouched legacy ModelRef (incl. effort-only entry) preserved verbatim and never deleted; clearing a changed phase row deletes it.
+- [x] 6.2 RED `internal/tui/model_test.go`: byte-identical save on a `config.Save`-produced fixture (profile `cli`, threshold `0.8`, phases, no roles); no `roles` key written.
+- [x] 6.3 GREEN `internal/tui/models_tab.go`: `rowRole`, visibility rules, `present`/`changed` flags, `applyToConfig` (untouched -> write back if present; changed+empty -> delete). Leader row stays OpenCode-only. Run `go test ./...`.
 
 ## Phase 7: Integrated verification and archive (tracker)
 

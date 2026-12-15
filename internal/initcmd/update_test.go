@@ -421,3 +421,30 @@ func TestUpdate_PreservesUserConfigAndTemplate(t *testing.T) {
 		t.Errorf("Models not preserved: %+v", after.Models)
 	}
 }
+
+// ODD workers: update never creates or modifies worker agent files, even when
+// the config resolves roles.
+func TestUpdate_DoesNotEmitWorkers(t *testing.T) {
+	embeddedFS := updateEmbeddedFS()
+	homeDir, projectDir := setupInitializedProject(t, embeddedFS)
+
+	cfg := &config.Config{HomeDir: projectDir}
+	if err := cfg.Load(os.DirFS(projectDir)); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	cfg.Models = config.ModelConfig{Default: config.ParseModelRef("anthropic/claude-sonnet-5")}
+	if err := cfg.Save(); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	embeddedFS["sdd-init/SKILL.md"] = &fstest.MapFile{
+		Data: []byte("---\nname: sdd-init\nmetadata:\n  version: \"9.0\"\n---\n# Init"),
+	}
+	if _, err := Update(UpdateOptions{HomeDir: homeDir, ProjectDir: projectDir, EmbeddedFS: embeddedFS}); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	for _, role := range config.RoleOrder {
+		if _, err := os.Stat(filepath.Join(projectDir, ".claude", "agents", "archon-"+role+".md")); err == nil {
+			t.Errorf("update must not create worker %s", role)
+		}
+	}
+}

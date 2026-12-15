@@ -665,3 +665,148 @@ func TestModelConfig_HasAny(t *testing.T) {
 		})
 	}
 }
+
+func TestRoleVocabulary(t *testing.T) {
+	if got := strings.Join(RoleOrder, ","); got != "explorer,writer,verifier" {
+		t.Fatalf("RoleOrder = %s", got)
+	}
+	if len(ValidRoles) != 3 {
+		t.Fatalf("ValidRoles has %d keys", len(ValidRoles))
+	}
+	want := map[string]string{
+		"explore": "explorer", "propose": "writer", "spec": "writer", "design": "writer",
+		"tasks": "writer", "apply": "writer", "archive": "writer", "verify": "verifier", "judge": "verifier",
+	}
+	for _, p := range PhaseOrder {
+		if got := PhaseRole(p); got != want[p] {
+			t.Errorf("PhaseRole(%s) = %q, want %q", p, got, want[p])
+		}
+	}
+	anchors := map[string]string{"explorer": "explore", "writer": "apply", "verifier": "verify"}
+	for r, a := range anchors {
+		if RoleAnchor(r) != a {
+			t.Errorf("RoleAnchor(%s) = %q, want %q", r, RoleAnchor(r), a)
+		}
+	}
+	if ValidRoles["../evil"] {
+		t.Error("unknown role must not be valid")
+	}
+}
+
+func TestResolveRoleModels(t *testing.T) {
+	tests := []struct {
+		name string
+		mc   ModelConfig
+		want map[string]string
+	}{
+		{"nothing configured", ModelConfig{}, map[string]string{}},
+		{"explicit role beats anchor phase",
+			ModelConfig{Roles: map[string]ModelRef{"writer": {Provider: "anthropic", Model: "claude-sonnet-5"}},
+				Phases: map[string]ModelRef{"apply": {Provider: "anthropic", Model: "claude-opus-5"}}},
+			map[string]string{"writer": "anthropic/claude-sonnet-5", "explorer": "", "verifier": ""}},
+		{"unset falls to anchor then default",
+			ModelConfig{Default: ModelRef{Provider: "anthropic", Model: "claude-haiku-4-5"},
+				Phases: map[string]ModelRef{"verify": {Provider: "anthropic", Model: "claude-opus-5"}}},
+			map[string]string{"verifier": "anthropic/claude-opus-5", "explorer": "anthropic/claude-haiku-4-5", "writer": "anthropic/claude-haiku-4-5"}},
+		{"unknown role key ignored",
+			ModelConfig{Roles: map[string]ModelRef{"../evil": {Model: "x"}}},
+			map[string]string{}},
+		{"empty-model role entry skipped",
+			ModelConfig{Default: ModelRef{Model: "opus"}, Roles: map[string]ModelRef{"writer": {Effort: "high"}}},
+			map[string]string{"explorer": "opus", "writer": "opus", "verifier": "opus"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := map[string]string{}
+			var order []string
+			for _, r := range ResolveRoleModels(tt.mc) {
+				got[r.Role] = r.Model
+				order = append(order, r.Role)
+			}
+			for role, m := range tt.want {
+				if m == "" {
+					continue
+				}
+				if got[role] != m {
+					t.Errorf("role %s = %q, want %q", role, got[role], m)
+				}
+			}
+			if len(got) != countNonEmpty(tt.want) {
+				t.Errorf("got roles %v", got)
+			}
+			if _, bad := got["../evil"]; bad {
+				t.Error("unknown role leaked")
+			}
+			ranks := map[string]int{"explorer": 0, "writer": 1, "verifier": 2}
+			for i := 1; i < len(order); i++ {
+				if ranks[order[i-1]] > ranks[order[i]] {
+					t.Errorf("not in RoleOrder: %v", order)
+				}
+			}
+		})
+	}
+}
+
+func countNonEmpty(m map[string]string) int {
+	n := 0
+	for _, v := range m {
+		if v != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestResolveRoleModels_CarriesFields(t *testing.T) {
+	mc := ModelConfig{Roles: map[string]ModelRef{"explorer": {Provider: "ollama", Model: "qwen3", Effort: "low", BaseURL: "http://localhost:11434/v1"}}}
+	got := ResolveRoleModels(mc)
+	if len(got) != 1 || got[0] != (RoleModel{Role: "explorer", Model: "ollama/qwen3", Provider: "ollama", Effort: "low", BaseURL: "http://localhost:11434/v1"}) {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestResolvePhaseModels_RoleChain(t *testing.T) {
+	mc := ModelConfig{
+		Default: ModelRef{Provider: "x", Model: "default-model"},
+		Roles:   map[string]ModelRef{"writer": {Provider: "anthropic", Model: "claude-sonnet-5"}, "verifier": {Model: "opus"}},
+		Phases: map[string]ModelRef{
+			"design": {Provider: "anthropic", Model: "claude-opus-5"},
+			"apply":  {Provider: "x", Model: "apply-model"},
+		},
+	}
+	got := map[string]PhaseModel{}
+	for _, pm := range ResolvePhaseModels(mc) {
+		got[pm.Phase] = pm
+	}
+	checks := map[string]string{
+		"spec":    "anthropic/claude-sonnet-5", // role
+		"design":  "anthropic/claude-opus-5",   // explicit phase beats role
+		"apply":   "x/apply-model",             // anchor phase wins over role for itself
+		"explore": "x/default-model",           // no explorer role, anchor never leaks
+		"verify":  "opus",                      // bare alias via role
+		"judge":   "opus",                      // judge -> verifier role
+	}
+	for p, want := range checks {
+		if got[p].Model != want {
+			t.Errorf("%s = %q, want %q", p, got[p].Model, want)
+		}
+	}
+}
+
+func TestResolvePhaseModels_AnchorNeverLeaks(t *testing.T) {
+	mc := ModelConfig{Phases: map[string]ModelRef{"apply": {Model: "opus"}}}
+	for _, pm := range ResolvePhaseModels(mc) {
+		if pm.Phase != "apply" {
+			t.Errorf("phase %s resolved from sibling anchor", pm.Phase)
+		}
+	}
+}
+
+func TestHasAny_Roles(t *testing.T) {
+	if !(ModelConfig{Roles: map[string]ModelRef{"verifier": {BaseURL: "http://x"}}}).HasAny() {
+		t.Error("base_url-only role must count")
+	}
+	if !(ModelConfig{Roles: map[string]ModelRef{"writer": {Model: "opus"}}}).HasAny() {
+		t.Error("role model must count")
+	}
+}
