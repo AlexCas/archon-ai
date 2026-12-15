@@ -12,11 +12,14 @@ import (
 const LimitsSentence = "Path classification is a floor, not a guarantee; tiering is path-based only until the content scan lands. " +
 	"A record is a local file the reviewed agent can write, so this protects against accidental, hallucinated and replayed passes, not a determined in-session agent."
 
-var changeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+var changeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 
 // ValidateChange rejects change names that could escape a review directory.
 func ValidateChange(name string) error {
 	if !changeName.MatchString(name) || name == ".." {
+		if len(name) > 40 {
+			name = name[:40] + "..."
+		}
 		return fmt.Errorf("invalid change name %q", name)
 	}
 	return nil
