@@ -110,3 +110,35 @@ func RecordLens(dir, change, lens string, data []byte) error {
 	}
 	return AddLens(dir, change, lens, fs)
 }
+
+// StatusReport is the read-only view of a review: verdict and cycle outcome
+// are reported separately, and the live candidate is "none" when it cannot be
+// frozen (including a stored base_ref that no longer resolves).
+type StatusReport struct {
+	Schema       string   `json:"schema"`
+	Change       string   `json:"change"`
+	Candidate    string   `json:"candidate"`
+	Verdict      Verdict  `json:"verdict"`
+	CycleOutcome Verdict  `json:"cycle_outcome"`
+	Tier         string   `json:"tier"`
+	Lenses       []string `json:"lenses"`
+	Limits       string   `json:"limits"`
+}
+
+// Status recomputes the verdict of change. It writes nothing.
+func Status(dir, change string) (*StatusReport, error) {
+	e, err := evaluate(dir, change)
+	if err != nil {
+		return nil, err
+	}
+	defer e.Close()
+	st := &StatusReport{Schema: "archon-review-status/v1", Change: change, Candidate: "none", Verdict: e.out.Verdict,
+		CycleOutcome: e.out.Cycle, Tier: "none", Lenses: []string{}, Limits: LimitsSentence}
+	if e.live.Candidate != nil {
+		st.Candidate = e.live.Candidate.ID
+	}
+	if e.rec != nil {
+		st.Tier, st.Lenses = e.rec.Tier, append(st.Lenses, e.rec.Lenses...)
+	}
+	return st, nil
+}

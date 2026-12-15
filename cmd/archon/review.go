@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -256,6 +257,44 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 		},
 	}
 	verify.Flags().StringVar(&vChange, "change", "", "change name (required)")
-	cmd.AddCommand(assess, diff, start, record, verify)
+
+	var tChange string
+	var tJSON bool
+	status := &cobra.Command{
+		Use:   "status",
+		Short: "Report the recomputed verdict (read-only)",
+		Long:  long("Reports the recomputed verdict, cycle outcome, tier and lenses; it writes nothing and always exits 0 when a report is produced."),
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireChange(tChange); err != nil {
+				return err
+			}
+			dir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			st, err := review.Status(dir, tChange)
+			if err != nil {
+				return reviewErr(err)
+			}
+			if tJSON {
+				b, err := json.MarshalIndent(st, "", "  ")
+				if err == nil {
+					fmt.Fprintln(stdout, string(b))
+				}
+				return err
+			}
+			fmt.Fprintf(stdout, "verdict: %s\ncycle_outcome: %s\ncandidate: %s\ntier: %s\nlenses: %s\n",
+				st.Verdict, st.CycleOutcome, st.Candidate, st.Tier, strings.Join(st.Lenses, ","))
+			if st.Verdict == review.VEscalated {
+				fmt.Fprintln(stdout, review.ErrNeedsDecision)
+			}
+			fmt.Fprintln(stdout, st.Limits)
+			return nil
+		},
+	}
+	status.Flags().StringVar(&tChange, "change", "", "change name (required)")
+	status.Flags().BoolVar(&tJSON, "json", false, "emit JSON")
+	cmd.AddCommand(assess, diff, start, record, verify, status)
 	return cmd
 }

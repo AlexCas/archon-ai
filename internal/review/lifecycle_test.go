@@ -150,3 +150,32 @@ func TestRecordScopeCaseAndInjection(t *testing.T) {
 		t.Fatalf("verdict from findings only: %+v", o)
 	}
 }
+
+func TestStatusReportsWithoutWriting(t *testing.T) {
+	r := featureRepo(t)
+	st, err := Status(r.Dir, "c1")
+	if err != nil || st.Verdict != VNone || st.Candidate == "none" || st.Tier != "none" {
+		t.Fatalf("no record: %+v %v", st, err)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, ".archon")); err == nil {
+		t.Fatal("status created .archon")
+	}
+	mustStart(t, r, StartOptions{Tier: "medium"})
+	path := filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json")
+	before, _ := os.ReadFile(path)
+	st, _ = Status(r.Dir, "c1")
+	if st.Verdict != VIncomplete || st.CycleOutcome != VIncomplete || st.Tier != "medium" || len(st.Lenses) != 1 || st.Limits != LimitsSentence {
+		t.Fatalf("started: %+v", st)
+	}
+	r.Write("doc/n.md", "two\n")
+	st, _ = Status(r.Dir, "c1")
+	if st.Verdict != VBurned {
+		t.Fatalf("changed: %+v", st)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("status rewrote the record")
+	}
+	if _, err := Status(r.Dir, "../x"); err == nil {
+		t.Error("invalid change accepted")
+	}
+}

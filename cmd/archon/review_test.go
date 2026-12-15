@@ -258,3 +258,47 @@ func TestDiffUsesStoredBaseRef(t *testing.T) {
 		t.Errorf("unresolvable stored ref: %d %q", code, out)
 	}
 }
+
+func TestReviewStatus(t *testing.T) {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "status"); code != 2 {
+		t.Errorf("status without --change = %d", code)
+	}
+	out, _, code := runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: none") {
+		t.Errorf("none: %d %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, ".archon")); err == nil {
+		t.Error("status wrote .archon")
+	}
+	runReview(t, r.Dir, "start", "--change", "c1")
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1", "--json")
+	if code != 0 || !strings.Contains(out, `"verdict": "incomplete"`) || !strings.Contains(out, `"tier": "high"`) || !strings.Contains(out, `"cycle_outcome"`) {
+		t.Errorf("json: %d %s", code, out)
+	}
+	r.Write("db/q.sql", "select 9\n")
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: burned") || strings.Contains(out, "verdict: pass") {
+		t.Errorf("burned: %d %s", code, out)
+	}
+}
+
+func TestReviewStatusEscalatedAndNoCandidate(t *testing.T) {
+	r := changedRepo(t)
+	runReview(t, r.Dir, "start", "--change", "c1")
+	rec := filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json")
+	b, _ := os.ReadFile(rec)
+	runReviewIn(t, r.Dir, lensIn("R1", blocking("db/q.sql")), "record", "--change", "c1", "--lens", "R1", "--findings", "-")
+	b, _ = os.ReadFile(rec)
+	os.WriteFile(rec, []byte(strings.Replace(string(b), `"corrections": 0`, `"corrections": 1`, 1)), 0o600)
+	out, _, code := runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: escalated") || !strings.Contains(out, "Needs your decision") {
+		t.Errorf("escalated: %d %s", code, out)
+	}
+	// An unresolvable stored base_ref reports candidate none, still exit 0.
+	os.WriteFile(rec, []byte(strings.Replace(string(b), `"base_ref": "default"`, `"base_ref": "gone"`, 1)), 0o600)
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "candidate: none") || strings.Contains(out, "verdict: pass") {
+		t.Errorf("none candidate: %d %s", code, out)
+	}
+}

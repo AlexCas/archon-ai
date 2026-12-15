@@ -141,8 +141,8 @@ Branch `feature/odd-review-4b-1a` from the tracker `feature/odd-review` (holds a
 - [x] 7.5 GREEN `internal/review/verdict.go` (new): `Compute` per the precedence table, Go-only. (4b-1b commit 1; covers 7.1.)
 - [x] 7.5b GREEN `internal/review/lifecycle.go` (new): `Start`, `Record`, bounded checks. (4b-1b commit 2; covers 7.2.)
 - [x] 7.6 GREEN `cmd/archon/review.go`: `start`, `record`, `verify` verbs; `Long` help carries the authority-limit sentence; GREEN base_ref wiring: `resolveBase(record)` shared helper used by `diff` (and later `status`/`prompt`).
-- [ ] 7.7 RED+GREEN (own commit in 4b-1c, ~160 calibrated; fallback 1 consumed up front) `internal/review/lifecycle_test.go` + `cmd/archon/review.go`: `status [--json]` reports `verdict`, `cycle_outcome`, tier, lenses, `candidate: none` on an unresolvable stored base_ref (exit 0), prints `Needs your decision` when `escalated`, never `pass` when burned, writes nothing.
-- [ ] 7.8 After each commit of 4b-1b and 4b-1c run `go test ./...`, then `git diff --shortstat <previous PR branch>...HEAD` excluding SDD artifacts. STOP at 700 projected; on overflow move the 7.7 `status` commit to its own PR `feature/odd-review-4b-1d` rather than past 800.
+- [x] 7.7 RED+GREEN (own commit in 4b-1c, ~160 calibrated; fallback 1 consumed up front) `internal/review/lifecycle_test.go` + `cmd/archon/review.go`: `status [--json]` reports `verdict`, `cycle_outcome`, tier, lenses, `candidate: none` on an unresolvable stored base_ref (exit 0), prints `Needs your decision` when `escalated`, never `pass` when burned, writes nothing.
+- [x] 7.8 After each commit of 4b-1b and 4b-1c run `go test ./...`, then `git diff --shortstat <previous PR branch>...HEAD` excluding SDD artifacts. STOP at 700 projected; on overflow move the 7.7 `status` commit to its own PR `feature/odd-review-4b-1d` rather than past 800.
 
 ## Phase 8: 4b-2a (PR 8) two commits: `feat(review): one bounded correction` (~260) and `feat(review): user-only restart` (~190), PR total ~450
 
@@ -152,7 +152,7 @@ Branch `feature/odd-review-4b-2a` from `feature/odd-review-4b-1c`. Commit 1 = 8.
 - [ ] 8.2 RED `internal/review/lifecycle_test.go` + `cmd/archon/review_test.go`: `start --restart` needs `term.IsTerminal` on stdin and stdout and the change name typed; non-terminal refuses with exit 7 and prints the user command; success archives the old record to `history/` and never deletes it; `--restart` without a terminal state exits 7.
 - [ ] 8.3 GREEN `internal/review/lifecycle.go`: `Correct`. GREEN `cmd/archon/review.go`: `correct` verb, exit 6/7/8 mapping. Run `go test ./...`. (commit 1; covers 8.1.)
 - [ ] 8.3b GREEN `internal/review/lifecycle.go`: `Restart`. GREEN `cmd/archon/review.go`: `--restart` flag wiring. Run `go test ./...`. (commit 2; covers 8.2.)
-- [ ] 8.4 (NOT NEEDED: fallback 1 is consumed up front, `status` is 7.7 in 4b-1c; kept for traceability. Mark done when 7.7 is done.)
+- [x] 8.4 (NOT NEEDED: fallback 1 is consumed up front, `status` is 7.7 in 4b-1c; kept for traceability. Mark done when 7.7 is done.)
 
 ## Phase 9: 4b-2b (PR 9) three commits, PR total ~655
 
