@@ -1,20 +1,31 @@
 # opencode-phase-writers Specification
 
+<!-- [[opencode-phase-writers]] · [[odd-role-workers]] · [[model-ref]] · Gherkin: [opencode-phase-writers.feature](opencode-phase-writers.feature) -->
+
 ## Purpose
 
-For an opencode project, `archon init` and the TUI save path MUST write one `archon-<phase>`
-subagent into `opencode.json` per resolvable SDD phase, each carrying its resolved per-phase
-model as a `provider/model` FullID, alongside the existing `archon-leader`. Resolution reuses
-`config.ResolvePhaseModels`, so the opencode subagents agree with the AGENTS.md "Phase Models"
-advisory. The leader's shape and behavior are unchanged.
+Role workers join the `opencode.json` merge beside the leader and the `archon-<phase>` agents.
+Phase agents keep their fixed shape and `{file:./AGENTS.md}` prompt (unchanged requirement
+"Fixed per-phase subagent shape"); their model now derives through the role. Judge is emitted when it resolves.
 
 ## Requirements
+
+| # | Requirement | Strength |
+|---|-------------|----------|
+| 1 | Per-phase subagent emission | MUST |
+| 2 | Per-phase model is the resolved FullID | MUST |
+| 3 | Whole-merge no-op condition | MUST |
+| 4 | Deterministic output and preservation | MUST |
+
+## Modified Requirements
 
 ### Requirement: Per-phase subagent emission
 
 The writer MUST emit one subagent keyed `archon-<phase>` for each phase returned by
-`config.ResolvePhaseModels(cfg.Models)` (chain `Phases[phase]`→`Default`, omit-when-empty;
-`judge` is never in PhaseOrder). A phase with no resolvable model MUST NOT be written.
+`config.ResolvePhaseModels(cfg.Models)` (chain `Phases[phase]`→`Roles[role(phase)]`→`Default`,
+omit-when-empty), including `archon-judge` when judge resolves. A phase with no resolvable
+model MUST NOT be written.
+(Previously: chain `Phases[phase]`→`Default`.)
 
 #### Scenario: Init writes a subagent per resolvable phase
 
@@ -23,7 +34,7 @@ Scenario: Init writes a subagent per resolvable phase
   Given an opencode project with models.default set and models.phases.spec set
   When the user runs "archon init --agent opencode"
   Then "opencode.json" has an "agent.archon-<phase>" for every phase ResolvePhaseModels returns
-  And no "agent.archon-judge" entry is written
+  And "agent.archon-judge" is written because judge resolves via default
 ```
 
 #### Scenario: A phase with no resolvable model is omitted
@@ -31,10 +42,20 @@ Scenario: Init writes a subagent per resolvable phase
 ```gherkin
 @edge
 Scenario: A phase with no resolvable model is omitted
-  Given an opencode project with models.leader set but models.default and all models.phases empty
+  Given an opencode project with models.leader set but models.default, all models.phases and all models.roles empty
   When the user runs "archon init --agent opencode"
   Then no "agent.archon-<phase>" subagent is written
   And "agent.archon-leader" is written
+```
+
+#### Scenario: Leader model never feeds phase agents
+
+```gherkin
+@security @edge
+Scenario: Leader model never feeds phase agents
+  Given only models.leader is set
+  When init writes the opencode agents
+  Then no archon-<phase> or archon-<role> agent MUST be written with the leader model
 ```
 
 ### Requirement: Per-phase model is the resolved FullID
@@ -56,41 +77,46 @@ Scenario: Subagent model matches the resolved FullID
 ```gherkin
 @edge
 Scenario: Phase falls back to default model
-  Given models.phases.tasks is empty and models.default is provider "anthropic" model "claude-sonnet-4-6"
+  Given models.phases.tasks and models.roles.writer are empty and models.default is provider "anthropic" model "claude-sonnet-4-6"
   When init writes the opencode agents
   Then "agent.archon-tasks.model" equals "anthropic/claude-sonnet-4-6"
 ```
 
-### Requirement: Fixed per-phase subagent shape
-
-Each `archon-<phase>` subagent MUST be written with these fields in this deterministic order:
-`mode:"subagent"`, `hidden:true`, `model`, `description` ("Archon SDD <phase> phase"),
-`prompt` ("{file:./AGENTS.md}").
-
-#### Scenario: Subagent carries the fixed fields
+#### Scenario: Phase falls back to its role model
 
 ```gherkin
-Scenario: Subagent carries the fixed fields
-  Given an opencode project with a resolvable phase model
+@edge
+Scenario: Phase falls back to its role model
+  Given models.phases.tasks is empty and models.roles.writer is "opencode/deepseek-v4-pro"
   When init writes the opencode agents
-  Then every "agent.archon-<phase>" has "mode" == "subagent" and "hidden" == true
-  And its "description" == "Archon SDD <phase> phase" and "prompt" == "{file:./AGENTS.md}"
+  Then "agent.archon-tasks.model" equals "opencode/deepseek-v4-pro"
+```
+
+#### Scenario: Phase-only config keeps phase models unchanged
+
+```gherkin
+@security @edge
+Scenario: Phase-only config keeps phase models unchanged
+  Given models.phases set for every phase and no models.roles
+  When init writes the opencode agents
+  Then no "agent.archon-<phase>.model" MUST differ from the output before roles existed
 ```
 
 ### Requirement: Whole-merge no-op condition
 
-The merge MUST be a no-op (no `opencode.json` created or modified) when the leader FullID is
-empty AND `ResolvePhaseModels` returns no phases, or when the agent is not opencode. Otherwise
-the leader (when its FullID is non-empty) plus all resolvable phase subagents are written.
+The merge MUST be a no-op (no `opencode.json` or `.opencode/archon/` file created or modified)
+when the leader FullID is empty AND `ResolvePhaseModels` and `ResolveRoleModels` both return
+nothing, or when the agent is not opencode. Otherwise the leader (when its FullID is non-empty),
+all resolvable phase subagents and all resolvable role workers are written.
 
 #### Scenario: Nothing configured writes nothing
 
 ```gherkin
 @error
 Scenario: Nothing configured writes nothing
-  Given an opencode project with empty leader, empty default, and all phases empty
+  Given an opencode project with empty leader, empty default, all phases and all roles empty
   When the user runs "archon init --agent opencode"
-  Then no "opencode.json" is created or modified
+  Then no "opencode.json" or ".opencode/archon/" file is created or modified
 ```
 
 #### Scenario: Phases set but empty leader still writes subagents
@@ -100,15 +126,27 @@ Scenario: Nothing configured writes nothing
 Scenario: Phases set but empty leader still writes subagents
   Given an opencode project with empty leader and models.default set
   When the user runs "archon init --agent opencode"
-  Then "opencode.json" is written with the resolvable phase subagents
+  Then "opencode.json" is written with the resolvable phase subagents and role workers
   And no "agent.archon-leader" entry is written
+```
+
+#### Scenario: Non-opencode agent never writes opencode files
+
+```gherkin
+@security @error
+Scenario: Non-opencode agent never writes opencode files
+  Given a claude project with every role resolved
+  When the user runs "archon init --agent claude"
+  Then "opencode.json" and ".opencode/archon/" MUST NOT be created or modified
 ```
 
 ### Requirement: Deterministic output and preservation
 
-The written `opencode.json` MUST be deterministic and idempotent (sorted map keys, fixed struct
-field order, trailing newline, atomic temp+rename) and MUST preserve pre-existing top-level keys
-and user-defined agents; only `archon-leader` and `archon-<phase>` entries are set.
+The written `opencode.json` and `.opencode/archon/<role>.md` files MUST be deterministic and
+idempotent (sorted map keys, fixed struct field order, trailing newline, atomic temp+rename)
+and MUST preserve pre-existing top-level keys and user-defined agents; only `archon-leader`,
+`archon-<phase>` and `archon-<role>` entries are set. Existing `archon-<phase>` entries for
+phases that no longer resolve MUST NOT be deleted.
 
 #### Scenario: Re-run is byte-identical and preserves user agents
 
@@ -117,6 +155,16 @@ and user-defined agents; only `archon-leader` and `archon-<phase>` entries are s
 Scenario: Re-run is byte-identical and preserves user agents
   Given an opencode.json with an unrelated user agent and archon agents already written
   When init runs again with the same configuration
-  Then the resulting opencode.json is byte-identical to the previous run
+  Then the resulting opencode.json and worker prompt files are byte-identical to the previous run
   And the pre-existing user agent and top-level keys are unchanged
+```
+
+#### Scenario: User agent with a worker-like name is untouched
+
+```gherkin
+@security @edge
+Scenario: User agent with a worker-like name is untouched
+  Given opencode.json has a user agent "my-explorer"
+  When init writes the opencode agents
+  Then "agent.my-explorer" MUST NOT be modified or removed
 ```

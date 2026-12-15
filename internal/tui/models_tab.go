@@ -36,6 +36,8 @@ type modelRow struct {
 	label   string  // "Default" / phase name / "Leader"
 	kind    rowKind // rowDefault | rowPhase | rowLeader
 	phase   string  // phase name when kind==rowPhase, else ""
+	role    string  // role name when kind==rowRole, else ""
+	present bool    // a config entry existed for this row at load
 	ref     config.ModelRef
 	changed bool
 }
@@ -46,6 +48,7 @@ const (
 	rowDefault rowKind = iota
 	rowPhase
 	rowLeader
+	rowRole
 )
 
 // modelsTabState is the rewritten Models tab. The leader row, when present, is
@@ -100,14 +103,18 @@ type modelsTabState struct {
 func newModelsTabState(cfg *config.Config, providers map[string]opencode.Provider, loadErr error) modelsTabState {
 	leaderEnabled := cfg.Agent == "opencode"
 
-	rows := make([]modelRow, 0, 1+len(config.PhaseOrder)+1)
+	rows := make([]modelRow, 0, 2+len(config.RoleOrder)+len(config.PhaseOrder))
 	rows = append(rows, modelRow{label: "Default", kind: rowDefault, ref: cfg.Models.Default})
-	for _, phase := range config.PhaseOrder { // deterministic order, 9 phases
-		var ref config.ModelRef
-		if cfg.Models.Phases != nil {
-			ref = cfg.Models.Phases[phase] // zero ModelRef when unset
+	for _, role := range config.RoleOrder { // role rows are always shown
+		ref, present := cfg.Models.Roles[role]
+		rows = append(rows, modelRow{label: role, kind: rowRole, role: role, ref: ref, present: present})
+	}
+	for _, phase := range config.PhaseOrder { // legacy rows only when configured at load
+		ref, present := cfg.Models.Phases[phase]
+		if ref.Model == "" && ref.BaseURL == "" {
+			continue
 		}
-		rows = append(rows, modelRow{label: phase, kind: rowPhase, phase: phase, ref: ref})
+		rows = append(rows, modelRow{label: phase, kind: rowPhase, phase: phase, ref: ref, present: present})
 	}
 	if leaderEnabled {
 		rows = append(rows, modelRow{label: "Leader", kind: rowLeader, ref: cfg.Models.Leader})
@@ -663,7 +670,7 @@ func (m *modelsTabState) renderRow(i int, label, focus, dim lipgloss.Style) stri
 	marker := "  "
 	rowLabel := label.Render(row.label + ":")
 	value := row.ref.FullID()
-	isDefaultPlaceholder := value == "" && row.kind == rowPhase
+	isDefaultPlaceholder := value == "" && (row.kind == rowPhase || row.kind == rowRole)
 	if isDefaultPlaceholder {
 		// Use a plain-text sentinel when the model is unset; append BaseURL if set.
 		// The "(default)" label is rendered plain here so focus.Render receives no
@@ -700,27 +707,40 @@ func (m *modelsTabState) renderRow(i int, label, focus, dim lipgloss.Style) stri
 	return b.String()
 }
 
+// applyToConfig writes the rows back. An untouched role/phase row is written
+// verbatim only when its entry existed at load (never created, never deleted);
+// a row the user changed and left empty deletes its entry. Phases hidden at load
+// have no row, so their entries are never read, written or deleted.
 func (m *modelsTabState) applyToConfig(cfg *config.Config) {
-	if cfg.Models.Phases == nil {
-		cfg.Models.Phases = make(map[string]config.ModelRef)
-	}
 	for _, row := range m.rows {
 		switch row.kind {
 		case rowDefault:
 			cfg.Models.Default = row.ref // seeded verbatim when unchanged
 		case rowLeader:
 			cfg.Models.Leader = row.ref
+		case rowRole:
+			cfg.Models.Roles = applyEntry(cfg.Models.Roles, row, row.role)
 		case rowPhase:
-			if row.ref.Model == "" && row.ref.BaseURL == "" {
-				// Truly empty ref: delete the phase entry (whether seeded-empty or cleared).
-				// A ref with only BaseURL set (no model yet) is preserved so the
-				// user-typed endpoint is not silently discarded on save.
-				delete(cfg.Models.Phases, row.phase)
-			} else {
-				cfg.Models.Phases[row.phase] = row.ref
-			}
+			cfg.Models.Phases = applyEntry(cfg.Models.Phases, row, row.phase)
 		}
 	}
+}
+
+// applyEntry applies one role/phase row to its map. A ref with only BaseURL set
+// is not empty, so a user-typed endpoint is never silently discarded.
+func applyEntry(entries map[string]config.ModelRef, row modelRow, key string) map[string]config.ModelRef {
+	switch {
+	case !row.changed && !row.present:
+		return entries
+	case row.changed && row.ref.Model == "" && row.ref.BaseURL == "":
+		delete(entries, key)
+		return entries
+	}
+	if entries == nil {
+		entries = make(map[string]config.ModelRef)
+	}
+	entries[key] = row.ref
+	return entries
 }
 
 func (m *modelsTabState) setWidth(width int) {

@@ -64,8 +64,8 @@ func TestWriteClaudeAgents_WritesOneFilePerResolvablePhase(t *testing.T) {
 	}
 
 	resolved := config.ResolvePhaseModels(models)
-	if len(written) != len(resolved) {
-		t.Errorf("written %d paths, want %d", len(written), len(resolved))
+	if want := len(resolved) + len(config.ResolveRoleModels(models)); len(written) != want {
+		t.Errorf("written %d paths, want %d", len(written), want)
 	}
 
 	// Every phase ResolvePhaseModels returned must have a file.
@@ -548,8 +548,9 @@ func TestWriteClaudeAgents_LocalRefWarnsAndStillWritesBareModel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("writeClaudeAgents() error = %v", err)
 	}
-	if len(written) != 1 {
-		t.Fatalf("written %d paths, want 1", len(written))
+	// apply phase agent + the writer worker anchored on it.
+	if len(written) != 2 {
+		t.Fatalf("written %d paths, want 2", len(written))
 	}
 
 	const wantWarning = `warning: phase "apply" has base_url set but agent is "claude" — local endpoint ignored; claude agents do not support custom baseURLs`
@@ -626,5 +627,141 @@ func TestWriteClaudeAgents_MultipleLocalPhasesEachWarn(t *testing.T) {
 	verifyFM := parseFrontmatter(t, readAgentFile(t, dir, "verify"))
 	if verifyFM["model"] != "mistral" {
 		t.Errorf("archon-verify.md frontmatter model = %q, want %q", verifyFM["model"], "mistral")
+	}
+}
+
+// --- ODD role workers (odd-agents 3b) ---
+
+func workerModels() config.ModelConfig {
+	return config.ModelConfig{Default: config.ParseModelRef("anthropic/claude-sonnet-5")}
+}
+
+func TestWriteClaudeAgents_WritesThreeWorkers(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := writeClaudeAgents(dir, workerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"explorer": {"name: archon-explorer", "model: claude-sonnet-5", "tools: Read, Grep, Glob"},
+		"verifier": {"name: archon-verifier", "model: claude-sonnet-5", "tools: Read, Grep, Glob, Bash"},
+		"writer":   {"name: archon-writer", "model: claude-sonnet-5", "disallowedTools: Agent"},
+	}
+	for role, lines := range want {
+		got := string(readAgentFile(t, dir, role))
+		if !strings.HasPrefix(got, "---\n") {
+			t.Errorf("%s: missing frontmatter", role)
+		}
+		for _, l := range lines {
+			if !strings.Contains(got, l+"\n") {
+				t.Errorf("%s: missing %q in\n%s", role, l, got)
+			}
+		}
+		if strings.Contains(got, "omitClaudeMd") {
+			t.Errorf("%s: must not emit omitClaudeMd", role)
+		}
+		if !strings.Contains(got, workerBody(role)) {
+			t.Errorf("%s: body not rendered", role)
+		}
+	}
+	// writer must not carry an allowlist
+	if strings.Contains(string(readAgentFile(t, dir, "writer")), "\ntools:") {
+		t.Error("writer must not set tools allowlist")
+	}
+	// phase files still written
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "agents", "archon-spec.md")); err != nil {
+		t.Errorf("phase file missing: %v", err)
+	}
+}
+
+func TestWriteClaudeAgents_WorkersIdempotent(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := writeClaudeAgents(dir, workerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	first := readAgentFile(t, dir, "writer")
+	if _, err := writeClaudeAgents(dir, workerModels(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, readAgentFile(t, dir, "writer")) {
+		t.Error("re-init not byte-identical")
+	}
+}
+
+func TestWriteClaudeAgents_UnknownRoleWritesNoFile(t *testing.T) {
+	dir := t.TempDir()
+	m := workerModels()
+	m.Roles = map[string]config.ModelRef{"../evil": config.ParseModelRef("anthropic/x")}
+	if _, err := writeClaudeAgents(dir, m, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, ".claude", "agents"))
+	for _, e := range entries {
+		if strings.Contains(e.Name(), "evil") {
+			t.Errorf("unexpected file %s", e.Name())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "evil.md")); err == nil {
+		t.Error("escaped agents dir")
+	}
+}
+
+func TestWriteClaudeAgents_RolesOnlyDerivesPhases(t *testing.T) {
+	dir := t.TempDir()
+	m := config.ModelConfig{Roles: map[string]config.ModelRef{
+		"verifier": config.ParseModelRef("anthropic/claude-opus-5"),
+	}}
+	if _, err := writeClaudeAgents(dir, m, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"verify", "judge", "verifier"} {
+		fm := parseFrontmatter(t, readAgentFile(t, dir, p))
+		if fm["model"] != "claude-opus-5" {
+			t.Errorf("%s model = %q", p, fm["model"])
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "agents", "archon-writer.md")); err == nil {
+		t.Error("unresolved writer must not be written")
+	}
+}
+
+func TestWriteClaudeAgents_JudgeChain(t *testing.T) {
+	judgeModel := func(m config.ModelConfig) string {
+		dir := t.TempDir()
+		if _, err := writeClaudeAgents(dir, m, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		return parseFrontmatter(t, readAgentFile(t, dir, "judge"))["model"]
+	}
+	m := config.ModelConfig{
+		Default: config.ParseModelRef("anthropic/claude-sonnet-5"),
+		Roles:   map[string]config.ModelRef{"verifier": config.ParseModelRef("anthropic/claude-opus-5")},
+	}
+	if got := judgeModel(m); got != "claude-opus-5" {
+		t.Errorf("judge should follow verifier role, got %q", got)
+	}
+	m.Roles = nil
+	if got := judgeModel(m); got != "claude-sonnet-5" {
+		t.Errorf("judge should fall to default, got %q", got)
+	}
+	m.Roles = map[string]config.ModelRef{"verifier": config.ParseModelRef("anthropic/claude-opus-5")}
+	m.Phases = map[string]config.ModelRef{"judge": config.ParseModelRef("anthropic/claude-haiku-4-5")}
+	if got := judgeModel(m); got != "claude-haiku-4-5" {
+		t.Errorf("explicit judge overridden: %q", got)
+	}
+}
+
+func TestWriteClaudeAgents_PhaseFilesUnchangedByWorkers(t *testing.T) {
+	dir := t.TempDir()
+	m := config.ModelConfig{Phases: map[string]config.ModelRef{"spec": config.ParseModelRef("anthropic/claude-opus-4-8")}}
+	paths, err := writeClaudeAgents(dir, m, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "---\nname: archon-spec\ndescription: Archon SDD spec phase executor\nmodel: claude-opus-4-8\n---\n\nYou are the Archon SDD spec executor. Follow `skills/sdd-spec/SKILL.md`\nfor this phase. Do NOT delegate; execute the phase yourself.\n"
+	if got := string(readAgentFile(t, dir, "spec")); got != want {
+		t.Errorf("phase file changed:\n%s", got)
+	}
+	if len(paths) != 1 {
+		t.Errorf("phase-only config wrote %d files, want 1", len(paths))
 	}
 }

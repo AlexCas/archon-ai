@@ -349,3 +349,38 @@ func TestDisplay_LeaderBlock(t *testing.T) {
 		}
 	})
 }
+
+// TestDisplay_ModelsRoles covers role lines in status and HasAny with roles.
+func TestDisplay_ModelsRoles(t *testing.T) {
+	t.Run("roles print in RoleOrder", func(t *testing.T) {
+		cfg := baseCfg()
+		cfg.Models = config.ModelConfig{Roles: map[string]config.ModelRef{
+			"verifier": {Provider: "anthropic", Model: "claude-opus-5"},
+			"explorer": {Model: "haiku", BaseURL: "http://localhost:11434/v1"},
+		}}
+		var buf bytes.Buffer
+		Display(&buf, cfg)
+		got := buf.String()
+		if strings.Contains(got, "(none configured)") {
+			t.Errorf("roles-only config must not be none configured:\n%s", got)
+		}
+		ie, iv := strings.Index(got, "explorer:"), strings.Index(got, "verifier:")
+		if ie < 0 || iv < 0 || ie > iv {
+			t.Errorf("roles missing or out of order:\n%s", got)
+		}
+		if !strings.Contains(got, "anthropic/claude-opus-5") || !strings.Contains(got, "http://localhost:11434/v1") {
+			t.Errorf("role model or base_url missing:\n%s", got)
+		}
+	})
+
+	t.Run("base_url-only role counts as configured", func(t *testing.T) {
+		cfg := baseCfg()
+		cfg.Models = config.ModelConfig{Roles: map[string]config.ModelRef{"verifier": {BaseURL: "http://x:1"}}}
+		var buf bytes.Buffer
+		Display(&buf, cfg)
+		got := buf.String()
+		if strings.Contains(got, "(none configured)") || !strings.Contains(got, "http://x:1") {
+			t.Errorf("base_url-only role hidden:\n%s", got)
+		}
+	})
+}

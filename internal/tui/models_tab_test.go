@@ -55,7 +55,7 @@ func TestModelsTab_PickProviderModelSetsRef(t *testing.T) {
 	}
 	st := newModelsTabState(cfg, providers, nil)
 
-	// Start at row 0 (Default), navigate down to row 1 (explore)
+	// Start at row 0 (Default), navigate down to row 1 (explorer role)
 	st.update(tea.KeyMsg{Type: tea.KeyDown})
 	if st.focusedRow != 1 {
 		t.Fatalf("focusedRow = %d, want 1", st.focusedRow)
@@ -274,7 +274,7 @@ func TestModelsTab_ApplyDeletesClearedPhase(t *testing.T) {
 	}
 	st := newModelsTabState(cfg, map[string]opencode.Provider{}, nil)
 
-	// Find the explore row (rows[1] = PhaseOrder[0])
+	// Find the explore phase row
 	exploreIdx := -1
 	for i, r := range st.rows {
 		if r.phase == "explore" {

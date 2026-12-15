@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -789,4 +790,99 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// TUI save renders the Workers block and emits worker agents like `archon init`.
+func TestSaveConfig_WritesOpencodeWorkersAndBlock(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{
+		HomeDir:    dir,
+		Agent:      "opencode",
+		Version:    "1.0.0",
+		SkillCount: 10,
+		Models: config.ModelConfig{
+			Roles: map[string]config.ModelRef{"verifier": config.ParseModelRef("anthropic/claude-opus-4-8")},
+		},
+	}
+	m := NewModel(cfg, dir)
+	if result := m.saveConfig()(); result != nil {
+		if err, ok := result.(error); ok {
+			t.Fatalf("saveConfig() error: %v", err)
+		}
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dir, "opencode.json"))
+	if err != nil {
+		t.Fatalf("opencode.json not written: %v", err)
+	}
+	var doc struct {
+		Agent map[string]map[string]any `json:"agent"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Agent["archon-verifier"]["model"]; got != "anthropic/claude-opus-4-8" {
+		t.Errorf("archon-verifier model = %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".opencode", "archon", "verifier.md")); err != nil {
+		t.Errorf("verifier prompt file missing: %v", err)
+	}
+	md, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(md), "`archon-verifier`): anthropic/claude-opus-4-8") {
+		t.Errorf("AGENTS.md missing Workers line:\n%s", md)
+	}
+}
+
+// A save without edits must not rewrite a canonical (config.Save-produced)
+// config and must not introduce a roles key.
+func TestSaveConfig_NoEditsIsByteIdentical(t *testing.T) {
+	dir := t.TempDir()
+	seed := &config.Config{
+		HomeDir:         dir,
+		Agent:           "claude",
+		Version:         "1.0.0",
+		SkillCount:      10,
+		Judge:           config.Judge{Enabled: true},
+		MutationTesting: config.MutationTesting{Threshold: 0.8},
+		Security:        config.Security{Profile: "cli"},
+		Models: config.ModelConfig{
+			Default: config.ParseModelRef("anthropic/claude-sonnet-5"),
+			Phases: map[string]config.ModelRef{
+				"apply":  config.ParseModelRef("anthropic/claude-sonnet-5"),
+				"design": {Model: "claude-opus-4-8", Effort: "high"}, // legacy bare alias
+			},
+		},
+	}
+	if err := seed.Save(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ".archon", "config.yaml")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	loaded := &config.Config{HomeDir: dir}
+	if err := loaded.Load(os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(loaded, dir)
+	if result := m.saveConfig()(); result != nil {
+		if err, ok := result.(error); ok {
+			t.Fatalf("saveConfig() error: %v", err)
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Errorf("config changed on no-edit save:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if strings.Contains(string(after), "roles") {
+		t.Error("roles key must not be written")
+	}
 }

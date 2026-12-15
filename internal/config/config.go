@@ -110,6 +110,12 @@ func (c *Config) Clone() *Config {
 	for k, v := range c.Models.Phases {
 		clone.Models.Phases[k] = v
 	}
+	if c.Models.Roles != nil {
+		clone.Models.Roles = make(map[string]ModelRef, len(c.Models.Roles))
+		for k, v := range c.Models.Roles {
+			clone.Models.Roles[k] = v
+		}
+	}
 	copy(clone.SkillInventory, c.SkillInventory)
 	return clone
 }

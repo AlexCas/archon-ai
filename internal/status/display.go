@@ -91,6 +91,16 @@ func DisplayWithUpdate(w io.Writer, cfg *config.Config, n int) {
 				}
 			}
 		}
+
+		for _, role := range config.RoleOrder {
+			ref := cfg.Models.Roles[role]
+			if ref.FullID() != "" {
+				fmt.Fprintf(w, "    %-9s %s\n", role+":", ref.FullID())
+			}
+			if ref.BaseURL != "" {
+				fmt.Fprintf(w, "    %-9s %s\n", role+" base_url:", ref.BaseURL)
+			}
+		}
 	}
 	fmt.Fprintln(w)
 
