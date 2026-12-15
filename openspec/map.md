@@ -47,6 +47,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
+| [odd-review](changes/odd-review/proposal.md) | apply | in_progress |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
@@ -114,17 +115,19 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[harness-commits]] ← odd-execution
 - [[harness-fast-track]] ← odd-routing, proportional-phase-gating
 - [[harness-init]] ← streamline-harness
-- [[harness-judge]] ← chained-pr-archive, proportional-phase-gating, streamline-harness
+- [[harness-judge]] ← chained-pr-archive, odd-review, proportional-phase-gating, streamline-harness
 - [[harness-session-status]] ← odd-execution
-- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
+- [[harness-testing]] ← odd-review
+- [[harness-update]] ← odd-review
+- [[harness-workflow]] ← archive-before-pr, chained-pr-archive, obsidian-vault-specs, odd-review, odd-routing, proportional-phase-gating, stacked-pr-archive, streamline-harness
 - [[local-model-router]] ← local-model-router, odd-routing
 - [[model-ref]] ← odd-agents
-- [[odd-feature-route]] ← odd-agents, odd-execution
-- [[odd-role-workers]] ← odd-agents
-- [[odd-routing]] ← odd-agents, odd-execution, odd-routing
+- [[odd-feature-route]] ← odd-agents, odd-execution, odd-review
+- [[odd-role-workers]] ← odd-agents, odd-review
+- [[odd-routing]] ← odd-agents, odd-execution, odd-review, odd-routing
 - [[opencode-phase-writers]] ← odd-agents
 - [[openspec-convention]] ← obsidian-vault-specs
-- [[sdd-archive]] ← obsidian-vault-specs
+- [[sdd-archive]] ← obsidian-vault-specs, odd-review
 - [[sdd-init]] ← obsidian-vault-specs
 - [[sdd-phase-skills]] ← obsidian-vault-specs, streamline-harness
 - [[spec-vault]] ← obsidian-vault-specs
