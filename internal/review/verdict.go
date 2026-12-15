@@ -87,6 +87,7 @@ func burned(rec *Record, live Live) bool {
 // evalState is a record with its live recomputation. Close releases git.
 type evalState struct {
 	rec  *Record // nil when none exists
+	rep  *Report
 	f    *frozen
 	live Live
 	out  Outcome
@@ -123,7 +124,7 @@ func evaluate(dir, change string) (*evalState, error) {
 			e.Close()
 			return nil, err
 		}
-		e.live = Live{f.Candidate, rep.Tier}
+		e.rep, e.live = rep, Live{f.Candidate, rep.Tier}
 	}
 	e.out = Compute(rec, e.live)
 	return e, nil
