@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -336,6 +337,51 @@ func TestReviewCorrectVerb(t *testing.T) {
 	}
 	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1", "--tier", "nope"); code != 2 {
 		t.Fatalf("bad tier = %d", code)
+	}
+}
+
+func fakeTerminal(t *testing.T, v bool) {
+	t.Helper()
+	old := stdioIsTerminal
+	stdioIsTerminal = func(io.Reader, io.Writer) bool { return v }
+	t.Cleanup(func() { stdioIsTerminal = old })
+}
+
+func TestReviewRestartNeedsTerminal(t *testing.T) {
+	r := failedRepo(t)
+	before, _ := os.ReadFile(filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json"))
+	_, errs, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart")
+	if code != 7 || !strings.Contains(errs, "archon review start --change c1 --restart") {
+		t.Fatalf("non-terminal = %d %q", code, errs)
+	}
+	after, _ := os.ReadFile(filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json"))
+	if string(before) != string(after) {
+		t.Fatal("record changed without a terminal")
+	}
+	t.Setenv("ARCHON_REVIEW_RESTART", "1")
+	if _, _, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatal("env var bypassed the terminal check")
+	}
+}
+
+func TestReviewRestartTypedName(t *testing.T) {
+	r := failedRepo(t)
+	fakeTerminal(t, true)
+	if _, _, code := runReviewIn(t, r.Dir, "other\n", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatalf("wrong name = %d", code)
+	}
+	if _, _, code := runReviewIn(t, r.Dir, "", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatalf("no input = %d", code)
+	}
+	if h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 0 {
+		t.Fatal("archived without confirmation")
+	}
+	out, _, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart")
+	if code != 0 || !strings.Contains(out, "lenses: ") {
+		t.Fatalf("restart = %d %q", code, out)
+	}
+	if h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 1 {
+		t.Fatalf("history = %v", h)
 	}
 }
 

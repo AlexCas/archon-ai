@@ -21,7 +21,15 @@ type StartOptions struct{ Base, Tier string }
 // Start freezes the candidate and binds a new record to it. The same candidate
 // returns the existing record untouched. Without a frozen candidate nothing is
 // written, so no authority can exist without one.
-func Start(dir, change string, o StartOptions) (*Record, error) {
+func Start(dir, change string, o StartOptions) (*Record, error) { return start(dir, change, o, false) }
+
+// Restart archives the active record to history/ and binds a fresh one, the
+// only way past an escalation. It never deletes a record and skips the new
+// candidate rules of Start, so the caller MUST gate it on the user (the CLI
+// requires a terminal and a typed change name).
+func Restart(dir, change string, o StartOptions) (*Record, error) { return start(dir, change, o, true) }
+
+func start(dir, change string, o StartOptions, restart bool) (*Record, error) {
 	if err := ValidateChange(change); err != nil {
 		return nil, err
 	}
@@ -41,7 +49,7 @@ func Start(dir, change string, o StartOptions) (*Record, error) {
 		return nil, err
 	}
 	c := f.Candidate
-	if old != nil {
+	if old != nil && !restart {
 		if old.Candidate == *c || (old.Candidate.ID == c.ID && old.Candidate.Base == c.Base && old.Candidate.Tree == c.Tree) {
 			return old, nil
 		}

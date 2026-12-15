@@ -306,3 +306,49 @@ func TestSecondFailureEscalatesAndSticks(t *testing.T) {
 		t.Fatalf("start must not reset: %v", err)
 	}
 }
+func TestRestartArchivesAndStartsFresh(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	r.Write("doc/n.md", "fix1\n")
+	_, _ = Correct(r.Dir, "c1", "")
+	_ = RecordLens(r.Dir, "c1", "M1", lensJSON("M1", findJSON("blocking", "correctness", "doc/n.md", "again")))
+	old, _ := ReadRecord(r.Dir, "c1")
+	rec, err := Restart(r.Dir, "c1", StartOptions{Tier: "medium"})
+	if err != nil || rec.Corrections != 0 || len(rec.Findings) != 0 {
+		t.Fatalf("restart: %+v %v", rec, err)
+	}
+	if historyCount(r) != 2 {
+		t.Fatalf("history = %d", historyCount(r))
+	}
+	h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json"))
+	found := false
+	for _, p := range h {
+		if b, _ := os.ReadFile(p); strings.Contains(string(b), `"again"`) && old.Corrections == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("escalated record not preserved in history")
+	}
+	// Same candidate also resets to a fresh record; the old one is still archived.
+	if _, err := Restart(r.Dir, "c1", StartOptions{Tier: "medium"}); err != nil || historyCount(r) != 3 {
+		t.Fatalf("same-candidate restart: %v %d", err, historyCount(r))
+	}
+}
+
+func TestRestartNoCandidateKeepsRecord(t *testing.T) {
+	dir := t.TempDir() // not a git repository: nothing can be frozen
+	rec := &Record{Change: "c1", BaseRef: "default", Tier: "medium", Lenses: []string{"M1"}, Findings: map[string][]Finding{}}
+	if err := WriteRecord(dir, rec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restart(dir, "c1", StartOptions{}); !errors.Is(err, ErrNoCandidate) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := ReadRecord(dir, "c1"); err != nil {
+		t.Fatalf("record lost: %v", err)
+	}
+	if h, _ := filepath.Glob(filepath.Join(dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 0 {
+		t.Fatal("archived without a new candidate")
+	}
+}

@@ -149,9 +149,9 @@ Branch `feature/odd-review-4b-1a` from the tracker `feature/odd-review` (holds a
 Branch `feature/odd-review-4b-2a` from `feature/odd-review-4b-1c`. Commit 1 = 8.1 + 8.3 (`Correct` + `correct` verb). Commit 2 = 8.2 + 8.3b (`Restart` + `--restart`).
 
 - [x] 8.1 RED `internal/review/lifecycle_test.go`: `correct` checks `cycle_outcome == fail` and `Corrections == 0` (not live verdict), re-freezes (exit 4 if none), `tier = max(record, computed, requested)`, `lenses = Plan(tier)`, moves old cycle to `history/` and clears findings so the full set re-runs; correction raises tier when content now requires (medium -> high with R1-R4); second failing cycle escalates (sticky across candidate changes); `correct` without a failing cycle exits 8; after one correction `correct` exits 7; `start` over failed/escalated record exits 7.
-- [ ] 8.2 RED `internal/review/lifecycle_test.go` + `cmd/archon/review_test.go`: `start --restart` needs `term.IsTerminal` on stdin and stdout and the change name typed; non-terminal refuses with exit 7 and prints the user command; success archives the old record to `history/` and never deletes it; `--restart` without a terminal state exits 7.
+- [x] 8.2 RED `internal/review/lifecycle_test.go` + `cmd/archon/review_test.go`: `start --restart` needs `term.IsTerminal` on stdin and stdout and the change name typed; non-terminal refuses with exit 7 and prints the user command; success archives the old record to `history/` and never deletes it; `--restart` without a terminal state exits 7.
 - [x] 8.3 GREEN `internal/review/lifecycle.go`: `Correct`. GREEN `cmd/archon/review.go`: `correct` verb, exit 6/7/8 mapping. Run `go test ./...`. (commit 1; covers 8.1.)
-- [ ] 8.3b GREEN `internal/review/lifecycle.go`: `Restart`. GREEN `cmd/archon/review.go`: `--restart` flag wiring. Run `go test ./...`. (commit 2; covers 8.2.)
+- [x] 8.3b GREEN `internal/review/lifecycle.go`: `Restart`. GREEN `cmd/archon/review.go`: `--restart` flag wiring. Run `go test ./...`. (commit 2; covers 8.2.)
 - [x] 8.4 (NOT NEEDED: fallback 1 is consumed up front, `status` is 7.7 in 4b-1c; kept for traceability. Mark done when 7.7 is done.)
 
 ## Phase 9: 4b-2b (PR 9) three commits, PR total ~655

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/archon-ai/archon/internal/review"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 const reviewLong = "Deterministic ODD review controller. " + review.LimitsSentence
@@ -78,6 +80,30 @@ func verifyExit(v review.Verdict) int {
 		return 7
 	}
 	return 5
+}
+
+// stdioIsTerminal reports whether both stdin and stdout are terminals. It is a
+// variable so tests can fake it. It cannot be bypassed by a flag or env var,
+// but an agent can still allocate a pseudo-terminal: it prevents accidental or
+// silent resets, it is not a security boundary.
+var stdioIsTerminal = func(in io.Reader, out io.Writer) bool {
+	fi, ok := in.(*os.File)
+	fo, ok2 := out.(*os.File)
+	return ok && ok2 && term.IsTerminal(int(fi.Fd())) && term.IsTerminal(int(fo.Fd()))
+}
+
+// confirmRestart requires a terminal and the change name typed back by the user.
+func confirmRestart(in io.Reader, stdout io.Writer, change string) error {
+	cmdLine := "archon review start --change " + change + " --restart"
+	if !stdioIsTerminal(in, stdout) {
+		return &exitError{Code: 7, Err: fmt.Errorf("%w: --restart needs an interactive terminal; the user runs: %s", review.ErrNeedsDecision, cmdLine)}
+	}
+	fmt.Fprintf(stdout, "This archives the review of %q and starts a new one. Type the change name to confirm: ", change)
+	line, _ := bufio.NewReader(io.LimitReader(in, 256)).ReadString('\n')
+	if strings.TrimSpace(line) != change {
+		return &exitError{Code: 7, Err: fmt.Errorf("%w: the typed name did not match; nothing was changed", review.ErrNeedsDecision)}
+	}
+	return nil
 }
 
 func noArgs(cmd *cobra.Command, args []string) error {
@@ -179,6 +205,7 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 
 	long := func(what string) string { return what + " " + review.LimitsSentence }
 	var sChange, sBase, sTier string
+	var sRestart bool
 	start := &cobra.Command{
 		Use:   "start",
 		Short: "Freeze the candidate and bind a review record",
@@ -195,7 +222,16 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			rec, err := review.Start(dir, sChange, review.StartOptions{Base: sBase, Tier: sTier})
+			o := review.StartOptions{Base: sBase, Tier: sTier}
+			var rec *review.Record
+			if sRestart {
+				if err := confirmRestart(cmd.InOrStdin(), stdout, sChange); err != nil {
+					return err
+				}
+				rec, err = review.Restart(dir, sChange, o)
+			} else {
+				rec, err = review.Start(dir, sChange, o)
+			}
 			if err != nil {
 				return reviewErr(err)
 			}
@@ -206,6 +242,9 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 	start.Flags().StringVar(&sChange, "change", "", "change name (required)")
 	start.Flags().StringVar(&sBase, "base", "", "base ref (default: default branch)")
 	start.Flags().StringVar(&sTier, "tier", "", "raise the tier: passive|medium|high")
+
+	start.Flags().BoolVar(&sRestart, "restart", false, "archive the active record and start over (needs an interactive terminal and the typed change name; "+
+		"an agent can fake a terminal, so this only prevents accidental or silent resets, it is not a security boundary)")
 
 	var rChange, rLens, rFindings string
 	record := &cobra.Command{
