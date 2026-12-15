@@ -10,9 +10,15 @@ import (
 
 	"github.com/archon-ai/archon/internal/review"
 	"github.com/archon-ai/archon/internal/review/gittest"
+	"github.com/spf13/cobra"
 )
 
 func runReview(t *testing.T, dir string, args ...string) (string, string, int) {
+	t.Helper()
+	return runReviewIn(t, dir, "", args...)
+}
+
+func runReviewIn(t *testing.T, dir, stdin string, args ...string) (string, string, int) {
 	t.Helper()
 	old, _ := os.Getwd()
 	if err := os.Chdir(dir); err != nil {
@@ -21,6 +27,7 @@ func runReview(t *testing.T, dir string, args ...string) (string, string, int) {
 	defer os.Chdir(old)
 	var out, errb bytes.Buffer
 	root := newRootCmd(&out, &errb)
+	root.SetIn(strings.NewReader(stdin))
 	root.SetArgs(append([]string{"review"}, args...))
 	code := exitCode(&errb, root.Execute())
 	return out.String(), errb.String(), code
@@ -106,5 +113,192 @@ func TestReviewDiff(t *testing.T) {
 	out, _, code = runReview(t, t.TempDir(), "diff")
 	if code != 4 || out != "" {
 		t.Errorf("no candidate: code %d stdout %q", code, out)
+	}
+}
+
+func lensIn(lens string, fs ...string) string {
+	return `{"lens":"` + lens + `","findings":[` + strings.Join(fs, ",") + `]}`
+}
+
+func blocking(file string) string {
+	return `{"severity":"blocking","category":"correctness","confidence":"high","file":"` + file + `","line":1,"text":"bad"}`
+}
+
+func TestReviewVerbsRequireChange(t *testing.T) {
+	r := changedRepo(t)
+	r.Write("SESSION_STATUS.md", "active change: stale\n")
+	for _, args := range [][]string{
+		{"start"}, {"verify"}, {"record", "--lens", "R1", "--findings", "-"},
+		{"start", "--change", "../x"}, {"record", "--change", "c1", "--findings", "-"}, {"verify", "extra", "--change", "c1"},
+	} {
+		if out, _, code := runReviewIn(t, r.Dir, "{}", args...); code != 2 || out != "" {
+			t.Errorf("%v: code %d out %q", args, code, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, ".archon")); err == nil {
+		t.Error("usage error wrote .archon")
+	}
+}
+
+func TestReviewStartRecordVerify(t *testing.T) {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "verify", "--change", "c1"); code != 5 {
+		t.Errorf("verify none = %d", code)
+	}
+	if _, _, code := runReviewIn(t, r.Dir, lensIn("R1"), "record", "--change", "c1", "--lens", "R1", "--findings", "-"); code != 8 {
+		t.Errorf("record without start = %d", code)
+	}
+	if out, _, code := runReview(t, r.Dir, "start", "--change", "c1"); code != 0 || !strings.Contains(out, "tier: high") {
+		t.Fatalf("start %d %s", code, out)
+	}
+	if _, _, code := runReview(t, r.Dir, "verify", "--change", "c1"); code != 5 {
+		t.Errorf("verify incomplete = %d", code)
+	}
+	if _, _, code := runReviewIn(t, r.Dir, lensIn("R9"), "record", "--change", "c1", "--lens", "R9", "--findings", "-"); code != 8 {
+		t.Errorf("unplanned lens = %d", code)
+	}
+	if _, e, code := runReviewIn(t, r.Dir, `{"verdict":"pass"}`, "record", "--change", "c1", "--lens", "R1", "--findings", "-"); code != 3 || strings.Contains(e, "verdict") {
+		t.Errorf("rejected = %d %q", code, e)
+	}
+	if _, _, code := runReview(t, r.Dir, "record", "--change", "c1", "--lens", "R1", "--findings", filepath.Join(t.TempDir(), "none.json")); code != 3 {
+		t.Errorf("missing file = %d", code)
+	}
+	big := filepath.Join(t.TempDir(), "big.json")
+	os.WriteFile(big, []byte(strings.Repeat("x", review.MaxFindingsBytes+10)), 0o600)
+	if _, _, code := runReview(t, r.Dir, "record", "--change", "c1", "--lens", "R1", "--findings", big); code != 3 {
+		t.Errorf("oversize file = %d", code)
+	}
+	good := filepath.Join(t.TempDir(), "r1.json")
+	os.WriteFile(good, []byte(lensIn("R1")), 0o600)
+	if _, e, code := runReview(t, r.Dir, "record", "--change", "c1", "--lens", "R1", "--findings", good); code != 0 {
+		t.Fatalf("record path: %d %s", code, e)
+	}
+	if _, _, code := runReview(t, r.Dir, "record", "--change", "c1", "--lens", "R1", "--findings", good); code != 8 {
+		t.Errorf("already recorded = %d", code)
+	}
+	for _, l := range []string{"R2", "R3", "R4"} {
+		runReviewIn(t, r.Dir, lensIn(l), "record", "--change", "c1", "--lens", l, "--findings", "-")
+	}
+	if out, _, code := runReview(t, r.Dir, "verify", "--change", "c1"); code != 0 || strings.TrimSpace(out) != "pass" {
+		t.Errorf("verify pass = %d %q", code, out)
+	}
+	r.Write("db/q.sql", "select 2\n")
+	out, _, code := runReview(t, r.Dir, "verify", "--change", "c1")
+	if code != 6 || strings.Contains(out, "pass") {
+		t.Errorf("burned verify = %d %q", code, out)
+	}
+	if _, _, code := runReviewIn(t, r.Dir, lensIn("R1"), "record", "--change", "c1", "--lens", "R1", "--findings", "-"); code != 6 {
+		t.Errorf("burned record = %d", code)
+	}
+}
+
+func TestReviewStartGates(t *testing.T) {
+	r := changedRepo(t)
+	if out, _, code := runReview(t, t.TempDir(), "start", "--change", "c1"); code != 4 || out != "" {
+		t.Errorf("no candidate = %d %q", code, out)
+	}
+	runReview(t, r.Dir, "start", "--change", "c1")
+	runReviewIn(t, r.Dir, lensIn("R1", blocking("db/q.sql")), "record", "--change", "c1", "--lens", "R1", "--findings", "-")
+	if _, _, code := runReview(t, r.Dir, "verify", "--change", "c1"); code != 5 {
+		t.Errorf("fail verify = %d", code)
+	}
+	r.Write("db/q.sql", "select 3\n")
+	if _, _, code := runReview(t, r.Dir, "start", "--change", "c1"); code != 7 {
+		t.Errorf("start over failed record = %d", code)
+	}
+	if _, _, code := runReview(t, r.Dir, "start", "--change", "c1", "--tier", "bogus"); code != 2 {
+		t.Errorf("bogus tier = %d", code)
+	}
+}
+
+func TestReviewHelpStatesAuthorityLimit(t *testing.T) {
+	var out, errb bytes.Buffer
+	rc, _, err := newRootCmd(&out, &errb).Find([]string{"review"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range append([]*cobra.Command{rc}, rc.Commands()...) {
+		low := strings.ToLower(c.Long + c.Short)
+		if strings.Contains(low, "tamper") || strings.Contains(low, "signed") {
+			t.Errorf("%s help claims tamper-proof/signed", c.Name())
+		}
+	}
+	for _, v := range []string{"start", "record", "verify"} {
+		c, _, _ := rc.Find([]string{v})
+		if !strings.Contains(c.Long, "not a determined in-session agent") {
+			t.Errorf("%s Long lacks the authority limit", v)
+		}
+	}
+}
+
+func TestDiffUsesStoredBaseRef(t *testing.T) {
+	r := gittest.New(t)
+	r.Write("a.txt", "a\n")
+	r.Commit("base")
+	r.Git("checkout", "-q", "-b", "feat")
+	r.Write("f.txt", "first\n")
+	r.Commit("f1")
+	r.Git("tag", "mid")
+	r.Write("z.txt", "dirty\n")
+	if out, _, _ := runReview(t, r.Dir, "diff", "--change", "c1"); !strings.Contains(out, "f.txt") {
+		t.Fatalf("default base lacks f.txt:\n%s", out)
+	}
+	if _, e, code := runReview(t, r.Dir, "start", "--change", "c1", "--base", "mid"); code != 0 {
+		t.Fatalf("start %d %s", code, e)
+	}
+	out, _, code := runReview(t, r.Dir, "diff", "--change", "c1")
+	if code != 0 || strings.Contains(out, "f.txt") || !strings.Contains(out, "z.txt") {
+		t.Errorf("stored base ignored: %d\n%s", code, out)
+	}
+	if out, _, _ := runReview(t, r.Dir, "diff"); !strings.Contains(out, "f.txt") {
+		t.Error("diff without --change must use the default base")
+	}
+	r.Git("tag", "-d", "mid")
+	if out, _, code := runReview(t, r.Dir, "diff", "--change", "c1"); code != 4 || out != "" {
+		t.Errorf("unresolvable stored ref: %d %q", code, out)
+	}
+}
+
+func TestReviewStatus(t *testing.T) {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "status"); code != 2 {
+		t.Errorf("status without --change = %d", code)
+	}
+	out, _, code := runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: none") {
+		t.Errorf("none: %d %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, ".archon")); err == nil {
+		t.Error("status wrote .archon")
+	}
+	runReview(t, r.Dir, "start", "--change", "c1")
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1", "--json")
+	if code != 0 || !strings.Contains(out, `"verdict": "incomplete"`) || !strings.Contains(out, `"tier": "high"`) || !strings.Contains(out, `"cycle_outcome"`) {
+		t.Errorf("json: %d %s", code, out)
+	}
+	r.Write("db/q.sql", "select 9\n")
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: burned") || strings.Contains(out, "verdict: pass") {
+		t.Errorf("burned: %d %s", code, out)
+	}
+}
+
+func TestReviewStatusEscalatedAndNoCandidate(t *testing.T) {
+	r := changedRepo(t)
+	runReview(t, r.Dir, "start", "--change", "c1")
+	rec := filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json")
+	b, _ := os.ReadFile(rec)
+	runReviewIn(t, r.Dir, lensIn("R1", blocking("db/q.sql")), "record", "--change", "c1", "--lens", "R1", "--findings", "-")
+	b, _ = os.ReadFile(rec)
+	os.WriteFile(rec, []byte(strings.Replace(string(b), `"corrections": 0`, `"corrections": 1`, 1)), 0o600)
+	out, _, code := runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "verdict: escalated") || !strings.Contains(out, "Needs your decision") {
+		t.Errorf("escalated: %d %s", code, out)
+	}
+	// An unresolvable stored base_ref reports candidate none, still exit 0.
+	os.WriteFile(rec, []byte(strings.Replace(string(b), `"base_ref": "default"`, `"base_ref": "gone"`, 1)), 0o600)
+	out, _, code = runReview(t, r.Dir, "status", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "candidate: none") || strings.Contains(out, "verdict: pass") {
+		t.Errorf("none candidate: %d %s", code, out)
 	}
 }
