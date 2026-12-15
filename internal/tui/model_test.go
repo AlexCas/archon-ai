@@ -790,3 +790,89 @@ func contains(s, substr string) bool {
 	}
 	return false
 }
+
+// TestModel_Update_QTypesIntoTextFields asserts that a plain "q" goes to the
+// focused text field or picker filter instead of quitting (#53).
+func TestModel_Update_QTypesIntoTextFields(t *testing.T) {
+	q := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+
+	tests := []struct {
+		name  string
+		setup func(m *Model)
+		value func(m Model) string
+	}{
+		{
+			name: "models free-form",
+			setup: func(m *Model) {
+				m.activeTab = ModelsTab
+				m.modelsTab.openFreeForm()
+				m.modelsTab.input.SetValue("ollama/")
+			},
+			value: func(m Model) string { return m.modelsTab.input.Value() },
+		},
+		{
+			name: "models base URL",
+			setup: func(m *Model) {
+				m.activeTab = ModelsTab
+				m.modelsTab.openBaseURLEdit()
+			},
+			value: func(m Model) string { return m.modelsTab.input.Value() },
+		},
+		{
+			name: "models provider filter",
+			setup: func(m *Model) {
+				m.activeTab = ModelsTab
+				m.modelsTab.mode = providerSelect
+			},
+			value: func(m Model) string { return m.modelsTab.filter },
+		},
+		{
+			name: "models model filter",
+			setup: func(m *Model) {
+				m.activeTab = ModelsTab
+				m.modelsTab.mode = modelSelect
+			},
+			value: func(m Model) string { return m.modelsTab.filter },
+		},
+		{
+			name: "playwright test dir",
+			setup: func(m *Model) {
+				m.activeTab = PlaywrightTab
+				m.playwrightTab.focused = 1
+				m.playwrightTab.refocus()
+			},
+			value: func(m Model) string { return m.playwrightTab.testDir.Value() },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := NewModel(&config.Config{}, "")
+			tt.setup(&m)
+			before := tt.value(m)
+
+			newModel, _ := m.Update(q)
+			model := newModel.(Model)
+
+			if model.quitting {
+				t.Fatal("q quit the TUI while a text field was focused")
+			}
+			if got, want := tt.value(model), before+"q"; got != want {
+				t.Errorf("value = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestModel_Update_CtrlQQuitsWhileTyping asserts ctrl+q still quits from a
+// focused text field.
+func TestModel_Update_CtrlQQuitsWhileTyping(t *testing.T) {
+	m := NewModel(&config.Config{}, "")
+	m.activeTab = ModelsTab
+	m.modelsTab.openFreeForm()
+
+	newModel, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlQ})
+	if !newModel.(Model).quitting || cmd == nil {
+		t.Error("ctrl+q should quit while typing")
+	}
+}
