@@ -58,13 +58,21 @@ func Assess(dir, change string, o Options, requested string) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f.g != nil {
+		defer f.g.close()
+	}
+	return assessIn(f, change, requested)
+}
+
+// assessIn classifies an already frozen candidate; the caller closes f.g.
+func assessIn(f *frozen, change, requested string) (*Report, error) {
+	var err error
 	rep := &Report{Schema: "archon-review-assess/v1", Change: change, Touched: []Touch{}, Categories: []Category{}}
 	if f.Candidate == nil {
 		rep.Candidate = "none"
 		rep.Freezable = Flag{false, []string{f.NoneReason}}
 		rep.FullyAssessable = Flag{false, []string{f.NoneReason}}
 	} else {
-		defer f.g.close()
 		touched, reasons, err := touchedPaths(f.g, f.Candidate.Base, f.Candidate.Tree, f.excl)
 		if err != nil {
 			return nil, err

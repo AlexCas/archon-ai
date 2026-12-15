@@ -1,0 +1,112 @@
+package review
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+var (
+	// ErrNeedsDecision is exit 7: escalated or correction bound exhausted.
+	ErrNeedsDecision = errors.New("Needs your decision")
+	// ErrBurned is exit 6: the record no longer matches the live candidate.
+	ErrBurned = errors.New("review burned: the candidate changed")
+	// ErrConflict is exit 8: no record, lens not planned or already recorded.
+	ErrConflict = errors.New("review state conflict")
+)
+
+// StartOptions are the caller-chosen inputs of Start. Tier can only raise.
+type StartOptions struct{ Base, Tier string }
+
+// Start freezes the candidate and binds a new record to it. The same candidate
+// returns the existing record untouched. Without a frozen candidate nothing is
+// written, so no authority can exist without one.
+func Start(dir, change string, o StartOptions) (*Record, error) {
+	if err := ValidateChange(change); err != nil {
+		return nil, err
+	}
+	if _, err := Raise(Passive, o.Tier); err != nil {
+		return nil, err
+	}
+	f, err := freeze(dir, Options{Base: o.Base})
+	if err != nil {
+		return nil, err
+	}
+	if f.Candidate == nil {
+		return nil, &NoCandidateError{f.NoneReason}
+	}
+	defer f.g.close()
+	old, err := ReadRecord(dir, change)
+	if err != nil && !errors.Is(err, ErrNoRecord) {
+		return nil, err
+	}
+	c := f.Candidate
+	if old != nil {
+		if old.Candidate == *c || (old.Candidate.ID == c.ID && old.Candidate.Base == c.Base && old.Candidate.Tree == c.Tree) {
+			return old, nil
+		}
+		// A new candidate may not reset the correction bound or bury a failure.
+		if out := cycleOutcome(old); out == VFail || (old.Corrections != 0 && out != VPass) {
+			return nil, fmt.Errorf("%w: run correct, or have the user run --restart", ErrNeedsDecision)
+		}
+	}
+	rep, err := assessIn(f, change, o.Tier)
+	if err != nil {
+		return nil, err
+	}
+	ref := o.Base
+	if ref == "" {
+		ref = "default"
+	}
+	rec := &Record{Change: change, BaseRef: ref, Candidate: *c, Tier: string(rep.Tier), Lenses: rep.Lenses, Findings: map[string][]Finding{}}
+	if old != nil {
+		if _, err := ArchiveRecord(dir, change); err != nil {
+			return nil, err
+		}
+	}
+	if err := WriteRecord(dir, rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+// RecordLens validates and stores the findings of one lens. The verdict is
+// never read from data: it is recomputed from the stored findings.
+func RecordLens(dir, change, lens string, data []byte) error {
+	e, err := evaluate(dir, change)
+	if err != nil {
+		return err
+	}
+	defer e.Close()
+	switch {
+	case e.f.Candidate == nil:
+		return &NoCandidateError{e.f.NoneReason}
+	case e.rec == nil:
+		return fmt.Errorf("%w: no review record; run start", ErrConflict)
+	case e.out.Verdict == VEscalated:
+		return ErrNeedsDecision
+	case e.out.Verdict == VBurned:
+		return ErrBurned
+	case !slices.Contains(e.rec.Lenses, lens):
+		return fmt.Errorf("%w: lens is not planned for this record", ErrConflict)
+	}
+	if _, done := e.rec.Findings[lens]; done {
+		return fmt.Errorf("%w: lens already recorded this cycle", ErrConflict)
+	}
+	names, err := e.f.g.out("ls-tree", "-r", "-z", "--name-only", e.f.Candidate.Tree)
+	if err != nil {
+		return err
+	}
+	scope := map[string]bool{}
+	for _, p := range splitZ(names) {
+		scope[normPath(p)] = true
+	}
+	for _, t := range e.rep.Touched {
+		scope[t.Path] = true
+	}
+	fs, err := ParseFindings(data, lens, func(file string) bool { return scope[normPath(file)] })
+	if err != nil {
+		return err
+	}
+	return AddLens(dir, change, lens, fs)
+}
