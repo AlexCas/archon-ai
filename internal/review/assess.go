@@ -54,6 +54,10 @@ func Assess(dir, change string, o Options, requested string) (*Report, error) {
 	if _, err := Raise(Passive, requested); err != nil {
 		return nil, err
 	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		return nil, err
+	}
 	f, err := freeze(dir, o)
 	if err != nil {
 		return nil, err
@@ -61,11 +65,11 @@ func Assess(dir, change string, o Options, requested string) (*Report, error) {
 	if f.g != nil {
 		defer f.g.close()
 	}
-	return assessIn(f, change, requested)
+	return assessIn(f, change, requested, cfg)
 }
 
 // assessIn classifies an already frozen candidate; the caller closes f.g.
-func assessIn(f *frozen, change, requested string) (*Report, error) {
+func assessIn(f *frozen, change, requested string, cfg *Config) (*Report, error) {
 	var err error
 	rep := &Report{Schema: "archon-review-assess/v1", Change: change, Touched: []Touch{}, Categories: []Category{}}
 	if f.Candidate == nil {
@@ -84,7 +88,7 @@ func assessIn(f *frozen, change, requested string) (*Report, error) {
 		rep.Freezable = Flag{true, []string{}}
 		rep.FullyAssessable = Flag{len(reasons) == 0, append([]string{}, reasons...)}
 		rep.Touched = touched
-		rep.Categories = Classify(touched, nil)
+		rep.Categories = Classify(touched, cfg.Paths, nil)
 	}
 	computed := tierOf(rep.Categories, rep.FullyAssessable.Value, f.Candidate != nil)
 	if rep.Tier, err = Raise(computed, requested); err != nil {

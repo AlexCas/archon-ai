@@ -105,6 +105,10 @@ func evaluate(dir, change string) (*evalState, error) {
 	if err := ValidateChange(change); err != nil {
 		return nil, err
 	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		return nil, err
+	}
 	rec, err := ReadRecord(dir, change)
 	if err != nil && !errors.Is(err, ErrNoRecord) {
 		return nil, err
@@ -119,7 +123,7 @@ func evaluate(dir, change string) (*evalState, error) {
 	}
 	e := &evalState{rec: rec, f: f}
 	if f.Candidate != nil {
-		rep, err := assessIn(f, change, "")
+		rep, err := assessIn(f, change, "", cfg)
 		if err != nil {
 			e.Close()
 			return nil, err

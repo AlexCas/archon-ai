@@ -241,6 +241,7 @@ func TestConfig_CloneRoundtrip(t *testing.T) {
 			{Name: "sdd-init", Version: "2.0", Source: "embedded"},
 		},
 		HomeDir: "/tmp/project",
+		Review:  &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"},
 	}
 
 	clone := original.Clone()
@@ -503,5 +504,44 @@ func TestCloneRoles(t *testing.T) {
 	}
 	if (&Config{}).Clone().Models.Roles != nil {
 		t.Error("nil Roles must stay nil")
+	}
+}
+
+func TestConfig_ReviewNodeRoundtrip(t *testing.T) {
+	src := "harness_version: x\nreview:\n    # keep me\n    add:\n        data:\n            paths: [billing/**]\n"
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".archon"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".archon", "config.yaml"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := &Config{HomeDir: dir}
+	if err := c.Load(os.DirFS(dir)); err != nil || c.Review == nil {
+		t.Fatalf("load: %v %v", err, c.Review)
+	}
+	cl := c.Clone()
+	if cl.Review == c.Review || !reflect.DeepEqual(cl.Review, c.Review) {
+		t.Fatal("Clone must deep-copy the review node")
+	}
+	cl.Review.Content[1].Content[0].Value = "MUTATED"
+	if c.Review.Content[1].Content[0].Value == "MUTATED" {
+		t.Fatal("clone shares the node")
+	}
+	cl = c.Clone()
+	if err := cl.Save(); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.ReadFile(filepath.Join(dir, ".archon", "config.yaml"))
+	if !strings.Contains(string(out), "# keep me") || !strings.Contains(string(out), "billing/**") {
+		t.Errorf("review not preserved verbatim:\n%s", out)
+	}
+	bare := &Config{HomeDir: t.TempDir(), Version: "v"}
+	if err := bare.Clone().Save(); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = os.ReadFile(filepath.Join(bare.HomeDir, ".archon", "config.yaml"))
+	if strings.Contains(string(out), "review") {
+		t.Errorf("absent section must stay absent:\n%s", out)
 	}
 }

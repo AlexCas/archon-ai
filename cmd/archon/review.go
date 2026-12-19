@@ -23,7 +23,7 @@ func reviewErr(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, review.ErrInvalidBase), errors.Is(err, review.ErrLowerTier), errors.Is(err, review.ErrInvalidTier):
+	case errors.Is(err, review.ErrInvalidBase), errors.Is(err, review.ErrLowerTier), errors.Is(err, review.ErrInvalidTier), errors.Is(err, review.ErrConfig):
 		return usageErr(err)
 	case errors.Is(err, review.ErrFindingsRejected):
 		return &exitError{Code: 3, Err: err}

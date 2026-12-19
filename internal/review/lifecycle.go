@@ -36,6 +36,10 @@ func start(dir, change string, o StartOptions, restart bool) (*Record, error) {
 	if _, err := Raise(Passive, o.Tier); err != nil {
 		return nil, err
 	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		return nil, err
+	}
 	f, err := freeze(dir, Options{Base: o.Base})
 	if err != nil {
 		return nil, err
@@ -58,7 +62,7 @@ func start(dir, change string, o StartOptions, restart bool) (*Record, error) {
 			return nil, fmt.Errorf("%w: run correct, or have the user run --restart", ErrNeedsDecision)
 		}
 	}
-	rep, err := assessIn(f, change, o.Tier)
+	rep, err := assessIn(f, change, o.Tier, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +94,10 @@ func Correct(dir, change, requested string) (*Record, error) {
 	if _, err := Raise(Passive, requested); err != nil {
 		return nil, err
 	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		return nil, err
+	}
 	old, err := ReadRecord(dir, change)
 	if errors.Is(err, ErrNoRecord) {
 		return nil, fmt.Errorf("%w: no review record; run start", ErrConflict)
@@ -112,7 +120,7 @@ func Correct(dir, change, requested string) (*Record, error) {
 	if f.Candidate == nil {
 		return nil, &NoCandidateError{f.NoneReason}
 	}
-	rep, err := assessIn(f, change, "")
+	rep, err := assessIn(f, change, "", cfg)
 	if err != nil {
 		return nil, err
 	}

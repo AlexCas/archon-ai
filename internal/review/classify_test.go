@@ -34,7 +34,7 @@ func TestClassifyPathCategories(t *testing.T) {
 		"docs/readme.md":           "",
 	}
 	for p, want := range cases {
-		cs := Classify(ts(p), nil)
+		cs := Classify(ts(p), nil, nil)
 		var got string
 		for _, c := range cs {
 			if c.ID != "No regression test" {
@@ -45,32 +45,32 @@ func TestClassifyPathCategories(t *testing.T) {
 			t.Errorf("%s: got %v want %q", p, catNames(cs), want)
 		}
 	}
-	cs := Classify(ts("Internal/AUTH/Login.go"), nil)
+	cs := Classify(ts("Internal/AUTH/Login.go"), nil, nil)
 	if cs[0].Reasons[0] != "path:internal/auth/login.go" {
 		t.Errorf("reason = %v", cs[0].Reasons)
 	}
 }
 
 func TestClassifyTableOrderAndNoRegressionTest(t *testing.T) {
-	cs := Classify(ts("z/deploy/x.yaml", "a/db/q.sql", "cmd/x/main.go"), nil)
+	cs := Classify(ts("z/deploy/x.yaml", "a/db/q.sql", "cmd/x/main.go"), nil, nil)
 	if got := catNames(cs); !reflect.DeepEqual(got, []string{"Data", "Shared contracts", "Delivery", "No regression test"}) {
 		t.Fatalf("order = %v", got)
 	}
-	if cs := Classify(ts("x/main.go", "x/main_test.go"), nil); len(cs) != 0 {
+	if cs := Classify(ts("x/main.go", "x/main_test.go"), nil, nil); len(cs) != 0 {
 		t.Errorf("a touched test path must clear No regression test: %v", cs)
 	}
 	del := []Touch{{Path: "x/main.go"}} // deleted: no raw
-	if cs := Classify(del, nil); len(cs) != 0 {
+	if cs := Classify(del, nil, nil); len(cs) != 0 {
 		t.Errorf("a deletion is not an added source file: %v", cs)
 	}
 }
 
 func TestClassifyExtraIsAdditive(t *testing.T) {
-	cs := Classify(ts("billing/x.txt"), Extra{"Security": {"**/billing/**"}})
+	cs := Classify(ts("billing/x.txt"), Extra{"Security": {"**/billing/**"}}, nil)
 	if got := catNames(cs); !reflect.DeepEqual(got, []string{"Security"}) {
 		t.Fatalf("extra glob: %v", got)
 	}
-	if cs := Classify(ts("db/q.sql"), Extra{"Data": {"zzz"}}); len(cs) != 1 {
+	if cs := Classify(ts("db/q.sql"), Extra{"Data": {"zzz"}}, nil); len(cs) != 1 {
 		t.Errorf("extra must not remove a default: %v", cs)
 	}
 }
