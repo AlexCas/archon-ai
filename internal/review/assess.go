@@ -81,14 +81,18 @@ func assessIn(f *frozen, change, requested string, cfg *Config) (*Report, error)
 		if err != nil {
 			return nil, err
 		}
-		reasons = append(reasons, f.Reasons...)
+		hits, scanReasons, err := scanAdded(f.g, f.Candidate.Base, f.Candidate.Tree, touched, cfg)
+		if err != nil {
+			return nil, err
+		}
+		reasons = append(append(reasons, scanReasons...), f.Reasons...)
 		sort.Strings(reasons)
 		reasons = slices.Compact(reasons)
 		rep.Candidate = f.Candidate
 		rep.Freezable = Flag{true, []string{}}
 		rep.FullyAssessable = Flag{len(reasons) == 0, append([]string{}, reasons...)}
 		rep.Touched = touched
-		rep.Categories = Classify(touched, cfg.Paths, nil)
+		rep.Categories = Classify(touched, cfg.Paths, hits)
 	}
 	computed := tierOf(rep.Categories, rep.FullyAssessable.Value, f.Candidate != nil)
 	if rep.Tier, err = Raise(computed, requested); err != nil {

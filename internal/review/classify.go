@@ -51,6 +51,9 @@ func Classify(touched []Touch, extra Extra, hits []Hit) []Category {
 			}
 		}
 	}
+	for _, h := range hits {
+		reasons[h.Category] = append(reasons[h.Category], "signal:"+h.Signal+"@"+h.Path)
+	}
 	tests := compileGlobs(append(append([]string{}, testGlobs...), extra[catNoTest]...))
 	testTouched := false
 	for _, t := range touched {
