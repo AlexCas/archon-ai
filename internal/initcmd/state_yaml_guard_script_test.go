@@ -61,6 +61,9 @@ func TestStateYAMLGuardScript_Execution(t *testing.T) {
 	}{
 		{"direct edit of state.yaml is blocked", "/repo/openspec/changes/my-feature/state.yaml", true},
 		{"a different change's state.yaml is also blocked", "/repo/openspec/changes/other-change/state.yaml", true},
+		{"record.json under .archon/reviews is blocked", "/repo/.archon/reviews/my-change/record.json", true},
+		{"the reviews .gitignore is blocked", "/repo/.archon/reviews/.gitignore", true},
+		{".archon/config.yaml stays editable by the guard", "/repo/.archon/config.yaml", false},
 		{"editing a spec.md is allowed", "/repo/openspec/changes/my-feature/specs/foo/spec.md", false},
 		{"a file that merely contains \"state.yaml\" in its name is allowed", "/repo/openspec/changes/my-feature/not-state.yaml.bak", false},
 		{"an unrelated file is allowed", "/repo/README.md", false},

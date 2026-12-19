@@ -115,7 +115,8 @@ exit 0
 // in internal/workflow, covered by its own Go tests.
 const stateYAMLGuardScript = `#!/bin/sh
 # Archon state.yaml guard (PreToolUse / Edit|Write).
-# Blocks direct Edit/Write calls on openspec/changes/*/state.yaml. All
+# Also blocks direct Edit/Write calls on */.archon/reviews/* (review records are
+# written only by 'archon review'). Blocks openspec/changes/*/state.yaml. All
 # mutations must go through archon workflow advance|complete|retry, which
 # validate the transition and write atomically; a direct edit bypasses both.
 set -eu
@@ -130,6 +131,10 @@ path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null
 case "$path" in
   */openspec/changes/*/state.yaml)
     echo "Blocked by archon's state.yaml guard: openspec/changes/*/state.yaml must be modified via 'archon workflow advance', 'archon workflow complete', or 'archon workflow retry' -- never edited directly. Those validate the transition against harness-workflow's Decision Gates and write atomically; a direct edit bypasses both." >&2
+    exit 2
+    ;;
+  */.archon/reviews/*)
+    echo "Blocked by archon's review guard: .archon/reviews/* is written only by 'archon review' (start, record, correct) -- never edited directly." >&2
     exit 2
     ;;
 esac
