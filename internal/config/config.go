@@ -50,17 +50,20 @@ type SkillInventory struct {
 }
 
 type Config struct {
-	Version         string           `yaml:"harness_version"`
-	Agent           string           `yaml:"agent"`
-	SkillCount      int              `yaml:"skill_count"`
-	CreatedAt       time.Time        `yaml:"created_at"`
-	MutationTesting MutationTesting  `yaml:"mutation_testing"`
-	Judge           Judge            `yaml:"judge"`
-	Playwright      Playwright       `yaml:"playwright"`
-	Security        Security         `yaml:"security"`
-	Models          ModelConfig      `yaml:"models,omitempty"`
-	SkillInventory  []SkillInventory `yaml:"skill_inventory"`
-	HomeDir         string           `yaml:"-"`
+	Version         string          `yaml:"harness_version"`
+	Agent           string          `yaml:"agent"`
+	SkillCount      int             `yaml:"skill_count"`
+	CreatedAt       time.Time       `yaml:"created_at"`
+	MutationTesting MutationTesting `yaml:"mutation_testing"`
+	Judge           Judge           `yaml:"judge"`
+	Playwright      Playwright      `yaml:"playwright"`
+	Security        Security        `yaml:"security"`
+	Models          ModelConfig     `yaml:"models,omitempty"`
+	// Review is the additive ODD review section. It is kept as a raw node so
+	// config load/save round-trips it verbatim; internal/review validates it.
+	Review         *yaml.Node       `yaml:"review,omitempty"`
+	SkillInventory []SkillInventory `yaml:"skill_inventory"`
+	HomeDir        string           `yaml:"-"`
 }
 
 func (c *Config) configPath() string {
@@ -80,6 +83,16 @@ func (c *Config) Load(fsys fs.FS) error {
 
 	if err := yaml.Unmarshal(data, c); err != nil {
 		return fmt.Errorf("unmarshal config: %w", err)
+	}
+
+	// yaml.v3 decodes into a *yaml.Node field as an empty node; take the real
+	// node from a value-typed decode so the section round-trips verbatim.
+	var raw struct {
+		Review yaml.Node `yaml:"review"`
+	}
+	c.Review = nil
+	if err := yaml.Unmarshal(data, &raw); err == nil && raw.Review.Kind != 0 {
+		c.Review = &raw.Review
 	}
 
 	return nil
@@ -117,7 +130,25 @@ func (c *Config) Clone() *Config {
 		}
 	}
 	copy(clone.SkillInventory, c.SkillInventory)
+	clone.Review = cloneNode(c.Review)
 	return clone
+}
+
+func cloneNode(n *yaml.Node) *yaml.Node {
+	if n == nil {
+		return nil
+	}
+	c := *n
+	if n.Content != nil {
+		c.Content = make([]*yaml.Node, len(n.Content))
+		for i, ch := range n.Content {
+			c.Content[i] = cloneNode(ch)
+		}
+	}
+	if n.Alias != nil {
+		c.Alias = cloneNode(n.Alias)
+	}
+	return &c
 }
 
 func (c *Config) Save() error {

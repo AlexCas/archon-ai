@@ -32,9 +32,16 @@ type Category struct {
 // Extra adds path globs per category name. It can only add, never remove.
 type Extra map[string][]string
 
-// Classify maps touched paths to categories in fixed order. It is path-based
-// only; the content-signal scan (4b-2) extends it with an added-hits input.
-func Classify(touched []Touch, extra Extra) []Category {
+// Hit is a content signal found on an added line of a path.
+type Hit struct {
+	Category string
+	Signal   string
+	Path     string
+}
+
+// Classify maps touched paths and added-line signal hits to categories in
+// fixed order. A signal reason names the signal and path, never line content.
+func Classify(touched []Touch, extra Extra, hits []Hit) []Category {
 	reasons := map[string][]string{}
 	for _, cat := range categoryOrder[:5] {
 		res := compileGlobs(append(append([]string{}, pathGlobs[cat]...), extra[cat]...))
@@ -43,6 +50,9 @@ func Classify(touched []Touch, extra Extra) []Category {
 				reasons[cat] = append(reasons[cat], "path:"+t.Path)
 			}
 		}
+	}
+	for _, h := range hits {
+		reasons[h.Category] = append(reasons[h.Category], "signal:"+h.Signal+"@"+h.Path)
 	}
 	tests := compileGlobs(append(append([]string{}, testGlobs...), extra[catNoTest]...))
 	testTouched := false

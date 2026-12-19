@@ -1,0 +1,82 @@
+package review
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// Scan caps: total diff bytes and number of scanned paths.
+var maxScanBytes = 4 << 20
+
+type signal struct {
+	id, cat string
+	re      *regexp.Regexp
+}
+
+// signals are RE2 patterns matched against ADDED lines only.
+var signals = []signal{
+	{"data.ddl", catData, regexp.MustCompile(`(?i)\b(create|alter|drop|truncate)\s+(table|index|database|schema|view)\b`)},
+	{"data.delete", catData, regexp.MustCompile(`(?i)\bdelete\s+from\b`)},
+	{"data.fs-remove", catData, regexp.MustCompile(`\bos\.Remove(All)?\(|\bshutil\.rmtree\b|\bfs\.(rm|unlink|rmdir)(Sync)?\(|\brm\s+-[a-zA-Z]*[rf]`)},
+	{"sec.exec", catSecurity, regexp.MustCompile(`\bexec\.Command(Context)?\(|\bsubprocess\.|\bchild_process\b|\bos\.system\(|\beval\(`)},
+	{"sec.tls", catSecurity, regexp.MustCompile(`InsecureSkipVerify|rejectUnauthorized\s*:\s*false|\bverify\s*=\s*False\b`)},
+	{"sec.key", catSecurity, regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b`)},
+	{"sec.cred", catSecurity, regexp.MustCompile(`(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"']+["']`)},
+	{"sec.perm", catSecurity, regexp.MustCompile(`\bos\.(Chmod|Chown)\(|\bchmod\s+[0-7]{3,4}\b|\b0o?777\b`)},
+	{"contract.cli", catContract, regexp.MustCompile(`\.(Persistent)?Flags\(\)\.|\bcobra\.Command\{|\bos\.Exit\(`)},
+	{"conc.go", catConc, regexp.MustCompile(`\bgo\s+(func\b|[A-Za-z_][\w.]*\()`)},
+	{"conc.sync", catConc, regexp.MustCompile(`\bsync\.|\bsync/atomic\b|\batomic\.|\bmake\(chan\b|<-\s*chan\b`)},
+}
+
+// addedID names the signal id of a user-added pattern per category.
+var addedID = map[string]string{catData: "data.added", catSecurity: "sec.added", catContract: "contract.added",
+	catConc: "conc.added", catDelivery: "delivery.added"}
+
+// scanAdded runs the signal table plus the configured signals over the added
+// lines of every existing touched path. Output is capped; a hit-cap reason
+// makes the candidate not fully assessable.
+func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hit, []string, error) {
+	var hits []Hit
+	total, paths := 0, 0
+	for _, t := range touched {
+		if t.raw == "" {
+			continue
+		}
+		if paths++; paths > maxScanPaths {
+			return hits, []string{fmt.Sprintf("content scan: more than %d paths", maxScanPaths)}, nil
+		}
+		out, err := g.out("diff-tree", "-p", "-r", "-U0", "--no-renames", base, tree, "--", ":(literal)"+t.raw)
+		if err != nil {
+			return nil, nil, err
+		}
+		if total += len(out); total > maxScanBytes {
+			return hits, []string{fmt.Sprintf("content scan: diff larger than %d bytes", maxScanBytes)}, nil
+		}
+		seen := map[string]bool{}
+		hit := func(cat, id string) {
+			if !seen[id] {
+				seen[id] = true
+				hits = append(hits, Hit{Category: cat, Signal: id, Path: t.Path})
+			}
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if !strings.HasPrefix(line, "+") || strings.HasPrefix(line, "+++") {
+				continue
+			}
+			for _, s := range signals {
+				if s.re.MatchString(line) {
+					hit(s.cat, s.id)
+				}
+			}
+			for cat, res := range cfg.Signals {
+				for _, re := range res {
+					if re.MatchString(line) {
+						hit(cat, addedID[cat])
+					}
+				}
+			}
+		}
+	}
+	return hits, nil, nil
+}
