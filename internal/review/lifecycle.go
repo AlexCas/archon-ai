@@ -21,7 +21,15 @@ type StartOptions struct{ Base, Tier string }
 // Start freezes the candidate and binds a new record to it. The same candidate
 // returns the existing record untouched. Without a frozen candidate nothing is
 // written, so no authority can exist without one.
-func Start(dir, change string, o StartOptions) (*Record, error) {
+func Start(dir, change string, o StartOptions) (*Record, error) { return start(dir, change, o, false) }
+
+// Restart archives the active record to history/ and binds a fresh one, the
+// only way past an escalation. It never deletes a record and skips the new
+// candidate rules of Start, so the caller MUST gate it on the user (the CLI
+// requires a terminal and a typed change name).
+func Restart(dir, change string, o StartOptions) (*Record, error) { return start(dir, change, o, true) }
+
+func start(dir, change string, o StartOptions, restart bool) (*Record, error) {
 	if err := ValidateChange(change); err != nil {
 		return nil, err
 	}
@@ -41,7 +49,7 @@ func Start(dir, change string, o StartOptions) (*Record, error) {
 		return nil, err
 	}
 	c := f.Candidate
-	if old != nil {
+	if old != nil && !restart {
 		if old.Candidate == *c || (old.Candidate.ID == c.ID && old.Candidate.Base == c.Base && old.Candidate.Tree == c.Tree) {
 			return old, nil
 		}
@@ -63,6 +71,63 @@ func Start(dir, change string, o StartOptions) (*Record, error) {
 		if _, err := ArchiveRecord(dir, change); err != nil {
 			return nil, err
 		}
+	}
+	if err := WriteRecord(dir, rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+// Correct opens the one bounded correction. It is allowed only when the stored
+// cycle failed on its findings and no correction was used; the live verdict is
+// not consulted because the fix itself changes the candidate. The new cycle
+// re-freezes the candidate, may only raise the tier, and starts with no
+// findings so the full lens set runs again. The old cycle goes to history/.
+func Correct(dir, change, requested string) (*Record, error) {
+	if err := ValidateChange(change); err != nil {
+		return nil, err
+	}
+	if _, err := Raise(Passive, requested); err != nil {
+		return nil, err
+	}
+	old, err := ReadRecord(dir, change)
+	if errors.Is(err, ErrNoRecord) {
+		return nil, fmt.Errorf("%w: no review record; run start", ErrConflict)
+	} else if err != nil {
+		return nil, err
+	}
+	if cycleOutcome(old) != VFail {
+		return nil, fmt.Errorf("%w: no failing cycle to correct", ErrConflict)
+	}
+	if old.Corrections != 0 {
+		return nil, fmt.Errorf("%w: the one correction is used; the user may run start --restart", ErrNeedsDecision)
+	}
+	f, err := freeze(dir, Options{Base: old.BaseRef, Stored: true})
+	if err != nil {
+		return nil, err
+	}
+	if f.g != nil {
+		defer f.g.close()
+	}
+	if f.Candidate == nil {
+		return nil, &NoCandidateError{f.NoneReason}
+	}
+	rep, err := assessIn(f, change, "")
+	if err != nil {
+		return nil, err
+	}
+	floor := rep.Tier
+	if Tier(old.Tier).rank() > floor.rank() {
+		floor = Tier(old.Tier)
+	}
+	tier, err := Raise(floor, requested)
+	if err != nil {
+		return nil, err
+	}
+	rec := &Record{Change: change, BaseRef: old.BaseRef, Candidate: *f.Candidate, Tier: string(tier),
+		Lenses: Plan(tier), Corrections: 1, Findings: map[string][]Finding{}}
+	if _, err := ArchiveRecord(dir, change); err != nil {
+		return nil, err
 	}
 	if err := WriteRecord(dir, rec); err != nil {
 		return nil, err

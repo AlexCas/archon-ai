@@ -179,3 +179,176 @@ func TestStatusReportsWithoutWriting(t *testing.T) {
 		t.Error("invalid change accepted")
 	}
 }
+
+// failedCycle starts a medium review and records one blocking finding.
+func failedCycle(t *testing.T, r *gittest.Repo, tier string) {
+	t.Helper()
+	mustStart(t, r, StartOptions{Tier: tier})
+	l := "M1"
+	if tier == "high" {
+		l = "R1"
+	}
+	if err := RecordLens(r.Dir, "c1", l, lensJSON(l, findJSON("blocking", "correctness", "doc/n.md", "bug"))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func historyCount(r *gittest.Repo) int {
+	h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json"))
+	return len(h)
+}
+
+func TestCorrectRefreezesAndClearsFindings(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	old, _ := ReadRecord(r.Dir, "c1")
+	r.Write("doc/n.md", "fixed\n")
+	if v := verdictOf(t, r); v != VBurned {
+		t.Fatalf("the fix burns the live verdict, so correct must not read it: %s", v)
+	}
+	rec, err := Correct(r.Dir, "c1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Corrections != 1 || len(rec.Findings) != 0 || rec.Candidate.ID == old.Candidate.ID || rec.Tier != "medium" || len(rec.Lenses) != 1 {
+		t.Fatalf("corrected: %+v", rec)
+	}
+	if historyCount(r) != 1 {
+		t.Fatalf("old cycle not archived: %d", historyCount(r))
+	}
+	if v := verdictOf(t, r); v != VIncomplete {
+		t.Fatalf("full set must re-run: %s", v)
+	}
+}
+
+func TestCorrectCanRaiseButNeverLowerTier(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	r.Write("db/q.sql", "select 1\n")
+	rec, err := Correct(r.Dir, "c1", "")
+	if err != nil || rec.Tier != "high" || len(rec.Lenses) != 4 {
+		t.Fatalf("raise: %+v %v", rec, err)
+	}
+
+	r2 := featureRepo(t)
+	failedCycle(t, r2, "high")
+	r2.Write("doc/n.md", "fixed\n")
+	if _, err := Correct(r2.Dir, "c1", "medium"); !errors.Is(err, ErrLowerTier) {
+		t.Fatalf("lower request: %v", err)
+	}
+	if _, err := Correct(r2.Dir, "c1", "bogus"); !errors.Is(err, ErrInvalidTier) {
+		t.Fatalf("bogus request: %v", err)
+	}
+	rec, err = Correct(r2.Dir, "c1", "")
+	if err != nil || rec.Tier != "high" {
+		t.Fatalf("record tier must be a floor: %+v %v", rec, err)
+	}
+}
+
+func TestCorrectRequiresFailingCycle(t *testing.T) {
+	r := featureRepo(t)
+	if _, err := Correct(r.Dir, "c1", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("no record: %v", err)
+	}
+	mustStart(t, r, StartOptions{Tier: "medium"})
+	if _, err := Correct(r.Dir, "c1", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("incomplete: %v", err)
+	}
+	_ = RecordLens(r.Dir, "c1", "M1", lensJSON("M1"))
+	if _, err := Correct(r.Dir, "c1", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("pass: %v", err)
+	}
+	if _, err := Correct(r.Dir, "../x", ""); err == nil {
+		t.Fatal("bad change accepted")
+	}
+}
+
+func TestCorrectNoCandidateWritesNothing(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	before, _ := ReadRecord(r.Dir, "c1")
+	gone := *before
+	gone.BaseRef = "no-such-ref" // a stored base that no longer resolves freezes to none
+	if err := WriteRecord(r.Dir, &gone); err != nil {
+		t.Fatal(err)
+	}
+	before = &gone
+	if _, err := Correct(r.Dir, "c1", ""); !errors.Is(err, ErrNoCandidate) {
+		t.Fatalf("err = %v", err)
+	}
+	after, _ := ReadRecord(r.Dir, "c1")
+	if after.Corrections != 0 || after.Candidate != before.Candidate || historyCount(r) != 0 {
+		t.Fatalf("state changed: %+v", after)
+	}
+}
+
+func TestSecondFailureEscalatesAndSticks(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	r.Write("doc/n.md", "fix1\n")
+	if _, err := Correct(r.Dir, "c1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecordLens(r.Dir, "c1", "M1", lensJSON("M1", findJSON("blocking", "correctness", "doc/n.md", "again"))); err != nil {
+		t.Fatal(err)
+	}
+	if v := verdictOf(t, r); v != VEscalated {
+		t.Fatalf("second failure: %s", v)
+	}
+	r.Write("doc/n.md", "fix2\n")
+	if v := verdictOf(t, r); v != VEscalated {
+		t.Fatalf("sticky across candidate change: %s", v)
+	}
+	if _, err := Correct(r.Dir, "c1", ""); !errors.Is(err, ErrNeedsDecision) {
+		t.Fatalf("second correct: %v", err)
+	}
+	if _, err := Start(r.Dir, "c1", StartOptions{Tier: "medium"}); !errors.Is(err, ErrNeedsDecision) {
+		t.Fatalf("start must not reset: %v", err)
+	}
+}
+func TestRestartArchivesAndStartsFresh(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	r.Write("doc/n.md", "fix1\n")
+	_, _ = Correct(r.Dir, "c1", "")
+	_ = RecordLens(r.Dir, "c1", "M1", lensJSON("M1", findJSON("blocking", "correctness", "doc/n.md", "again")))
+	old, _ := ReadRecord(r.Dir, "c1")
+	rec, err := Restart(r.Dir, "c1", StartOptions{Tier: "medium"})
+	if err != nil || rec.Corrections != 0 || len(rec.Findings) != 0 {
+		t.Fatalf("restart: %+v %v", rec, err)
+	}
+	if historyCount(r) != 2 {
+		t.Fatalf("history = %d", historyCount(r))
+	}
+	h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json"))
+	found := false
+	for _, p := range h {
+		if b, _ := os.ReadFile(p); strings.Contains(string(b), `"again"`) && old.Corrections == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("escalated record not preserved in history")
+	}
+	// Same candidate also resets to a fresh record; the old one is still archived.
+	if _, err := Restart(r.Dir, "c1", StartOptions{Tier: "medium"}); err != nil || historyCount(r) != 3 {
+		t.Fatalf("same-candidate restart: %v %d", err, historyCount(r))
+	}
+}
+
+func TestRestartNoCandidateKeepsRecord(t *testing.T) {
+	dir := t.TempDir() // not a git repository: nothing can be frozen
+	rec := &Record{Change: "c1", BaseRef: "default", Tier: "medium", Lenses: []string{"M1"}, Findings: map[string][]Finding{}}
+	if err := WriteRecord(dir, rec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restart(dir, "c1", StartOptions{}); !errors.Is(err, ErrNoCandidate) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := ReadRecord(dir, "c1"); err != nil {
+		t.Fatalf("record lost: %v", err)
+	}
+	if h, _ := filepath.Glob(filepath.Join(dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 0 {
+		t.Fatal("archived without a new candidate")
+	}
+}

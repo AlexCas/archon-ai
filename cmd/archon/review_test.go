@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -300,5 +301,94 @@ func TestReviewStatusEscalatedAndNoCandidate(t *testing.T) {
 	out, _, code = runReview(t, r.Dir, "status", "--change", "c1")
 	if code != 0 || !strings.Contains(out, "candidate: none") || strings.Contains(out, "verdict: pass") {
 		t.Errorf("none candidate: %d %s", code, out)
+	}
+}
+
+func failedRepo(t *testing.T) *gittest.Repo {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "start", "--change", "c1"); code != 0 {
+		t.Fatal("start failed")
+	}
+	f := `{"lens":"R1","findings":[{"severity":"blocking","category":"correctness","confidence":"high","file":"db/q.sql","line":1,"text":"bug"}]}`
+	if _, e, code := runReviewIn(t, r.Dir, f, "record", "--change", "c1", "--lens", "R1", "--findings", "-"); code != 0 {
+		t.Fatal(e)
+	}
+	return r
+}
+
+func TestReviewCorrectVerb(t *testing.T) {
+	r := changedRepo(t)
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1"); code != 8 {
+		t.Fatalf("no record = %d", code)
+	}
+	if _, _, code := runReview(t, r.Dir, "correct"); code != 2 {
+		t.Fatalf("no --change = %d", code)
+	}
+	r = failedRepo(t)
+	r.Write("db/q.sql", "select 2\n")
+	out, _, code := runReview(t, r.Dir, "correct", "--change", "c1")
+	if code != 0 || !strings.Contains(out, "lenses: ") {
+		t.Fatalf("correct = %d %q", code, out)
+	}
+	f := `{"lens":"R1","findings":[{"severity":"blocking","category":"correctness","confidence":"high","file":"db/q.sql","line":1,"text":"bug"}]}`
+	_, _, _ = runReviewIn(t, r.Dir, f, "record", "--change", "c1", "--lens", "R1", "--findings", "-")
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1"); code != 7 {
+		t.Fatalf("second correct = %d", code)
+	}
+	if _, _, code := runReview(t, r.Dir, "correct", "--change", "c1", "--tier", "nope"); code != 2 {
+		t.Fatalf("bad tier = %d", code)
+	}
+}
+
+func fakeTerminal(t *testing.T, v bool) {
+	t.Helper()
+	old := stdioIsTerminal
+	stdioIsTerminal = func(io.Reader, io.Writer) bool { return v }
+	t.Cleanup(func() { stdioIsTerminal = old })
+}
+
+func TestReviewRestartNeedsTerminal(t *testing.T) {
+	r := failedRepo(t)
+	before, _ := os.ReadFile(filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json"))
+	_, errs, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart")
+	if code != 7 || !strings.Contains(errs, "archon review start --change c1 --restart") {
+		t.Fatalf("non-terminal = %d %q", code, errs)
+	}
+	after, _ := os.ReadFile(filepath.Join(r.Dir, ".archon", "reviews", "c1", "record.json"))
+	if string(before) != string(after) {
+		t.Fatal("record changed without a terminal")
+	}
+	t.Setenv("ARCHON_REVIEW_RESTART", "1")
+	if _, _, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatal("env var bypassed the terminal check")
+	}
+}
+
+func TestReviewRestartTypedName(t *testing.T) {
+	r := failedRepo(t)
+	fakeTerminal(t, true)
+	if _, _, code := runReviewIn(t, r.Dir, "other\n", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatalf("wrong name = %d", code)
+	}
+	if _, _, code := runReviewIn(t, r.Dir, "", "start", "--change", "c1", "--restart"); code != 7 {
+		t.Fatalf("no input = %d", code)
+	}
+	if h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 0 {
+		t.Fatal("archived without confirmation")
+	}
+	out, _, code := runReviewIn(t, r.Dir, "c1\n", "start", "--change", "c1", "--restart")
+	if code != 0 || !strings.Contains(out, "lenses: ") {
+		t.Fatalf("restart = %d %q", code, out)
+	}
+	if h, _ := filepath.Glob(filepath.Join(r.Dir, ".archon", "reviews", "c1", "history", "*.json")); len(h) != 1 {
+		t.Fatalf("history = %v", h)
+	}
+}
+
+func TestNoArgsEchoIsBounded(t *testing.T) {
+	r := changedRepo(t)
+	_, errs, code := runReview(t, r.Dir, "status", strings.Repeat("A", 500))
+	if code != 2 || strings.Count(errs, "A") > 40 {
+		t.Fatalf("echo unbounded: %d %d", code, strings.Count(errs, "A"))
 	}
 }
