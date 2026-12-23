@@ -30,9 +30,16 @@ The source is the list of open advisories in `openspec/changes/archive/2026-12-2
 
 ## Next step
 
-Second high-tier `archon review` cycle, then close and deliver.
+User reviews and merges the PR. Then `archon close`.
 
 ## Log
 
 - L1 (2026-12-23, verbatim): "Partiendo de como esta archon actualmente. Que podemos hacer para mantener su rol de arnes haciendo que solicite unicamente intervencion humana cuando sea necesario, documente lo que hace en cada change y se agilicen los cambios"
 - 2026-12-23: the first `archon review` cycle (4 lenses, 0 blocking, 14 advisory) passed, recorded verbatim. `archon-verifier` is not installed in this session, so general-purpose agents ran the lenses with the exact prompts.
+- 2026-12-23: the second `archon review` cycle (4 lenses, 0 blocking, 16 advisory) passed on the final candidate, recorded verbatim.
+- Open advisories, not fixed here:
+  - names further from `autonomy`, such as `autonomous:` or `delivery_mode:`, still load and read as `pr`; the general answer is a warning for every unknown top-level key;
+  - a project that got the policy from the previous build is not told about the single plan approval;
+  - at 80x24 the TUI notice shows in full but pushes the tab headers off the screen;
+  - the notice is lost if the config becomes unreadable right after an init from the TUI;
+  - a close interrupted between moving the folder and committing it has no resume rule; `archon close` will cover it.

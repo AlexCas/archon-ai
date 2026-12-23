@@ -4,4 +4,4 @@
 - **Route**: feature
 - **Feature document**: openspec/changes/autonomy-followup/feature.md
 - **Branch**: claude/project-thread-jsaujv
-- **Next step**: high-tier `archon review`
+- **Next step**: delivery
