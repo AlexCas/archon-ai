@@ -2,7 +2,7 @@
 
 **One command. Zero manual config.**
 
-`archon init` scaffolds the complete SDD workflow (Spec → Hard Spec → Gherkin → TDD → Judge) into any project. It auto-detects your AI agent, installs 25 skills, and writes the orchestrator instructions so you can run `sdd-explore`, `sdd-apply`, and `judgment-day` without touching a single config file.
+`archon init` scaffolds the complete SDD workflow (Spec → Hard Spec → Gherkin → TDD → Judge) into any project. It auto-detects your AI agent, installs 25 skills, and writes the orchestrator instructions so you can run `sdd-explore`, `sdd-apply`, and `archon review` without touching a single config file.
 
 ---
 
@@ -74,6 +74,7 @@ go install github.com/archon-ai/archon/cmd/archon@latest
 |---------|---------|
 | `archon init` | Scaffold SDD skills, orchestrator instructions, and config in the current project |
 | `archon update` | Refresh installed skills and generated project files, keeping your config and edits |
+| `archon review` | Review a change: risk tier from the diff, one or four review lenses, and a verdict computed in code |
 | `archon status` | Show current harness status (agent, version, skills) |
 | `archon tui` | Interactive terminal UI for configuration |
 | `archon config` | Get/set/list config values (`archon config set`, `get`, `list`) |
@@ -151,6 +152,28 @@ If a project's skills were installed as **real directories** instead of symlinks
 shared directory but **does not** re-link that project. It emits a warning telling you to
 re-run `archon init` in that project to refresh its own copy.
 
+### `review` — Check a Change Before Closing It
+
+`archon review` freezes the current change (commits and uncommitted files), classifies its
+risk from the paths and added lines, and plans the review: none for `passive`, one lens for
+`medium`, four for `high`. Workers return findings as JSON; archon computes the verdict, and
+any later edit invalidates it.
+
+```bash
+archon review assess --change login-fix     # Risk tier and planned lenses (read-only)
+archon review start --change login-fix      # Bind a review record to the current candidate
+archon review prompt --change login-fix --lens R1               # Text to hand to the reviewer
+archon review record --change login-fix --lens R1 --findings -  # Store its JSON findings
+archon review verify --change login-fix     # Exit 0 only for a pass on the unchanged candidate
+archon review summary --change login-fix    # Counts for the archived change folder
+```
+
+A failed review allows one `correct`. After a second failure only you can continue, with
+`archon review start --change login-fix --restart`. An optional `review:` section in
+`.archon/config.yaml` can add risk patterns, never remove them. Records are local files in
+`.archon/reviews/`: they catch accidental, hallucinated and replayed passes, not a
+determined agent working in the session.
+
 ### `tui` — Interactive Configuration (recommended)
 
 ```bash
@@ -184,7 +207,7 @@ reasoning **effort** (`default`, `low`, `medium`, `high`) for reasoning-capable 
   string. A live search filter narrows long model lists as you type.
 - Empty phase fields inherit the default model.
 
-**⚖️ Judge** — Toggle the judgment-day review gate that runs after `verify`.
+**⚖️ Judge** — Toggle the single-review judge gate that runs after `verify`.
 
 **🧬 Mutation Testing** — Toggle mutation testing on/off and set the kill-rate
 threshold with the slider. When enabled, the **judge** phase runs mutation testing
@@ -254,7 +277,7 @@ mutation_testing:
   enabled: false
   threshold: 0.80
 judge:
-  enabled: true          # run the judgment-day review gate after verify
+  enabled: true          # run the single-review judge gate after verify
 playwright:
   enabled: false         # generate + run Playwright E2E from Gherkin (web projects)
   test_dir: e2e

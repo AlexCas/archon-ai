@@ -56,7 +56,9 @@ func TestODDFrontDoor(t *testing.T) {
 			"Large work takes the SDD route only when",
 			"an existing `state.yaml`",
 			"an explicit request for SDD",
-			"high-risk work (including shared contracts)",
+		}},
+		{"Route_HighRiskFeature", []string{
+			"including high-risk work (security, permissions, data loss, shared contracts), which must pass a high-tier `archon review` before Close",
 		}},
 		{"Classification_ResumeTest", []string{
 			"if the session stopped now, could someone finish the work from the original request plus `git diff` alone?",
@@ -319,6 +321,37 @@ func TestFeatureRouteContract(t *testing.T) {
 		{"ResumeOrder", []string{"`SESSION_STATUS.md`, then `feature.md` in full, then `git status`", "`git diff`", "`git log <branch-point>..`"}},
 		{"ResumeMissingCommitReopens", []string{"recorded commit is absent from the branch", "unfinished"}},
 		{"ResumeReadBeforeAct", []string{"before writing or committing"}},
+		{"ReviewSequence", []string{
+			"`archon review assess --change {name}`",
+			"`archon review start --change {name}`",
+			"`archon review prompt --change {name} --lens {id}`",
+			"`archon-verifier` (reason: Independent verifier)",
+			"`archon review record --change {name} --lens {id} --findings -`",
+			"never write findings inside the project",
+		}},
+		{"ReviewVerdictOnlyFromGo", []string{
+			"Read the verdict only from `archon review verify --change {name}`",
+			"a worker's prose, a `judgment-day` result or your own judgment is never a verdict",
+		}},
+		{"ReviewBurnsOnEdit", []string{"Do not edit any file, including `feature.md` and `SESSION_STATUS.md`, between `start` and `verify`"}},
+		{"ReviewOneCorrection", []string{
+			"`archon review correct` once",
+			"On `escalated`, report `Needs your decision`; only the user runs `--restart`",
+		}},
+		{"ReviewNoCandidate", []string{"`candidate: none`", "changed files with their diff or content", "advisory"}},
+		{"ReviewIgnoresJudgeFlag", []string{"`judge.enabled` does not affect this gate"}},
+		{"ReviewLimits", []string{"accidental, hallucinated and replayed passes, not against a determined in-session agent"}},
+		{"CloseRequiresVerdict", []string{
+			"a passing `archon review verify`",
+			"the user's explicit decision",
+			"never grant it yourself",
+		}},
+		{"CloseKeepsSummary", []string{
+			"`archon review summary --change {name}`",
+			"before you move or edit anything",
+			"`review-summary.md`",
+			"only when it exits zero",
+		}},
 		{"CloseMovesFolder", []string{
 			"openspec/changes/archive/YYYY-MM-DD-{name}/",
 			"`archon map --backfill`",
@@ -366,7 +399,7 @@ func TestFeatureRouteNoOutOfScope(t *testing.T) {
 	for _, h := range oddHarnesses {
 		t.Run(h.name, func(t *testing.T) {
 			content := strings.ToLower(oddRender(t, h))
-			for _, banned := range []string{"engram", "archon rdd", "/rdd"} {
+			for _, banned := range []string{"engram", "archon rdd", "/rdd", "tamper-proof", "signed record"} {
 				if strings.Contains(content, banned) {
 					t.Errorf("%s contains out-of-scope mechanism %q", h.name, banned)
 				}

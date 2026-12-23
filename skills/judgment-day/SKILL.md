@@ -1,11 +1,13 @@
 ---
 name: judgment-day
-description: "Trigger: judgment day, dual review, adversarial review, juzgar. Run blind dual review, fix confirmed issues, then re-judge."
+description: "Deprecated: use archon review. Trigger: judgment day, dual review, adversarial review, juzgar. Run blind dual review, fix confirmed issues, then re-judge."
 license: Apache-2.0
 metadata:
   
   version: "1.4"
 ---
+
+> **Deprecated.** Use `archon review`. This skill is not a gate: its result is never a review verdict for the feature-route Close or the SDD judge. On an explicit request, show this notice first; the legacy dual review may still run.
 
 ## Activation Contract
 

@@ -199,6 +199,7 @@ func TestTemplates_FiveRules(t *testing.T) {
 		"4. Write/update SESSION_STATUS.md at the root on every phase transition",
 		"5. After every phase that produces an editable artifact, run the Human Review Gate",
 		"6. After verify, invoke harness-judge",
+		"(track + size, raised to require judge when `archon review assess` reports tier high or fails)",
 		"7. When playwright.enabled, run the generated Playwright tests after verify and judge pass",
 		"8. On judge fail: re-apply with feedback (max 3 retries; in a Feature Branch Chain the integrated judge on the tracker uses the same cap)",
 		"9. In the single-PR flow, run archive (spec merge, folder move, `archon map`, SESSION_STATUS.md move) as one commit AFTER judge passes and BEFORE opening the PR",
