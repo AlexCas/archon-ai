@@ -20,15 +20,16 @@ Branch: `claude/project-thread-jsaujv` (from `master` at 17fc7e4). Delivery: pus
 
 ## Tasks
 
-- T1 (S3) inline, pending: `autonomy` config section, defaults and CLI keys.
-- T2 (S1, S2, S5) inline, pending: Autonomy section, routing step 3 and feature-route Delivery.
-- T3 (S4) inline, pending: one plan approval on the SDD route, in the template and the skills.
-- T4 (S1-S5) inline, pending: main specs and README.
-- T5 (S1-S4) inline, pending: regenerate this repository's harness files.
+- T1 (S3) inline, done. RED: the tests did not compile without the section and its keys. GREEN: `go test ./internal/config ./cmd/archon`. Commit 340dbd2.
+- T2 (S1, S2, S5) inline, done. RED: the pinned sentences were missing from both harnesses. GREEN: `go test ./internal/initcmd`. Commit 3064343.
+- T3 (S4) inline, done. Same RED and GREEN as T2 for the template. Test-first exception: the skill wording has no test. Commit 3064343.
+- T4 (S1-S5) inline, done. Main specs odd-routing, odd-feature-route and harness-workflow, and README. Test-first exception: documents. Commit 3064343.
+- T5 (S1-S4) inline, done. Test-first exception: generated output. Only the new prose changed; models are the same and both files match. Commit 04e8b72.
+- Full suite at 3064343: passes, except two `internal/tui` tests that fail only when run as root.
 
 ## Next step
 
-T1.
+High-tier `archon review`, then close.
 
 ## Log
 
