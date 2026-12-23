@@ -288,8 +288,11 @@ func TestRun_ReinitKeepsAutonomy(t *testing.T) {
 		HomeDir: t.TempDir(), ProjectDir: projectDir, OverwriteTemplate: true,
 		EmbeddedFS: fstest.MapFS{"sdd-init/SKILL.md": {Data: []byte("---\nname: sdd-init\n---\n# Init")}},
 	}
-	if _, err := Run(opts); err != nil {
-		t.Fatal(err)
+	if res, err := Run(opts); err != nil || res.AutonomyNotice == "" {
+		t.Fatalf("init must announce the autonomy defaults: %+v, %v", res, err)
+	}
+	if res, err := Run(opts); err != nil || res.AutonomyNotice != "" {
+		t.Fatalf("a repeated init must not announce them again: %+v, %v", res, err)
 	}
 	load := func() *config.Config {
 		t.Helper()

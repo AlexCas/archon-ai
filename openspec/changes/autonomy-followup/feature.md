@@ -1,0 +1,35 @@
+# Autonomy follow-up
+
+Objective: a restriction the user writes, or a new default they receive, never goes unnoticed.
+Branch: `claude/project-thread-jsaujv` (from `master` at 5c8285a). Delivery: push and one PR to `master`; the user merges. Runner: `go test ./...`
+
+## Spec
+
+The source is the list of open advisories in `openspec/changes/archive/2026-12-23-autonomy-policy/feature.md`, which the user was told would be fixed in a short PR before `archon close`.
+
+- S1: "a misspelled or capitalized section name (`Autonomy:`) is ignored and reads as `pr`". Checks: loading fails and names the key for a near miss of `autonomy` and for its keys written at the top level; an unrelated extra key still loads; the rules tell the agent to read a misspelled name as the most cautious mode.
+- S2: "an open `archon tui` can overwrite a restriction set meanwhile". Check: a TUI save keeps the `autonomy` section that is on disk, and fails without writing when the file cannot be read.
+- S3: "`archon init` and the TUI install the new rules without a notice, `update --check` words it as already applied, and the notice omits the single plan approval". Checks: the three paths announce both defaults that the user has not chosen; `--check` uses the future tense.
+- S4: "the pre-push check misses content that only a merge commit introduced". Check: the rule uses `git log --cc`, which shows it.
+- S5: "argument-count errors of `archon config` still print nothing". Check: a wrong argument count or flag prints its reason and exits 1.
+- S6: "the SDD route has no rule to resume an interrupted delivery". Check: the rules send a session that finds an undelivered archive commit back to Delivery, on both routes.
+- Assumption: wording that the review found hard to read is fixed in the same paragraphs, without changing its meaning.
+
+## Scope
+
+- In: `internal/config/`, `internal/initcmd/`, `internal/tui/model.go`, `cmd/archon/` and their tests; the main specs odd-routing, harness-workflow and harness-fast-track; `README.md`; the root `CLAUDE.md` and `AGENTS.md`.
+- Out: `archon close`, a TUI tab for autonomy, new config keys.
+- Risk: high. It touches the policy on what an agent may do without asking, so it needs a high-tier `archon review`.
+
+## Tasks
+
+- T1 (S1, S2, S3, S5) inline, pending.
+- T2 (S1, S4, S6) inline, pending. Rules, main specs, README and the root files.
+
+## Next step
+
+T1.
+
+## Log
+
+- L1 (2026-12-23, verbatim): "Partiendo de como esta archon actualmente. Que podemos hacer para mantener su rol de arnes haciendo que solicite unicamente intervencion humana cuando sea necesario, documente lo que hace en cada change y se agilicen los cambios"

@@ -165,7 +165,7 @@ func TestModel_Update_Save(t *testing.T) {
 			t.Error("save cmd should return a message")
 		}
 		if str, ok := result.(string); ok {
-			if str != "✓ Configuration saved" {
+			if !strings.HasPrefix(str, "✓ Configuration saved") {
 				t.Errorf("save result = %q, want %q", str, "✓ Configuration saved")
 			}
 		}
@@ -884,5 +884,61 @@ func TestSaveConfig_NoEditsIsByteIdentical(t *testing.T) {
 	}
 	if strings.Contains(string(after), "roles") {
 		t.Error("roles key must not be written")
+	}
+}
+
+func TestSaveConfig_KeepsAutonomySetMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	seed := &config.Config{HomeDir: dir, Agent: "claude"}
+	if err := seed.Save(); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *config.Config {
+		t.Helper()
+		c := &config.Config{HomeDir: dir}
+		if err := c.Load(os.DirFS(dir)); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	m := NewModel(load(), dir)
+
+	want := config.Autonomy{Delivery: "commit", SDDApproval: "phase"}
+	outside := load()
+	outside.Autonomy = want
+	if err := outside.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err, ok := m.saveConfig()().(error); ok {
+		t.Fatal(err)
+	}
+	if got := load().Autonomy; got != want {
+		t.Errorf("the open TUI overwrote autonomy: %+v", got)
+	}
+
+	path := filepath.Join(dir, ".archon", "config.yaml")
+	broken := []byte("autonomy: {delivry: commit}\n")
+	if err := os.WriteFile(path, broken, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m.saveConfig()().(error); !ok {
+		t.Error("saved over a config that cannot be read")
+	}
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, broken) {
+		t.Errorf("the unreadable config was replaced:\n%s", got)
+	}
+}
+
+func TestSaveConfig_AnnouncesNewRulesOnce(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "CLAUDE.md"), []byte("old rules\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	if msg, _ := m.saveConfig()().(string); !strings.Contains(msg, "autonomy.delivery commit") {
+		t.Errorf("no notice: %q", msg)
+	}
+	if msg, _ := m.saveConfig()().(string); msg != "✓ Configuration saved" {
+		t.Errorf("second save: %q", msg)
 	}
 }

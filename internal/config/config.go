@@ -71,6 +71,47 @@ func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(a))
 }
 
+// checkAutonomyName rejects top-level keys that look like a misspelled or
+// misplaced autonomy section. YAML ignores unknown keys, so a restriction under
+// "Autonomy:" would otherwise read as the default.
+func checkAutonomyName(data []byte) error {
+	var top map[string]yaml.Node
+	if err := yaml.Unmarshal(data, &top); err != nil {
+		return err
+	}
+	for k, v := range top {
+		name := strings.ToLower(k)
+		switch {
+		case slices.Contains(autonomyKeys, name):
+			return fmt.Errorf("line %d: %q belongs inside the autonomy section, as %q", v.Line, k, name)
+		case k != "autonomy" && editDistance(name, "autonomy") <= 2:
+			return fmt.Errorf("line %d: unknown section %q; did you mean \"autonomy\"?", v.Line, k)
+		}
+	}
+	return nil
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	row := make([]int, len(rb)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i, ca := range ra {
+		diag := row[0]
+		row[0] = i + 1
+		for j, cb := range rb {
+			cost := 1
+			if ca == cb {
+				cost = 0
+			}
+			diag, row[j+1] = row[j+1], min(row[j+1]+1, row[j]+1, diag+cost)
+		}
+	}
+	return row[len(rb)]
+}
+
 // DeliveryModes and SDDApprovalModes list the valid values, default first and
 // most cautious last.
 var (
@@ -138,6 +179,9 @@ func (c *Config) Load(fsys fs.FS) error {
 	c.Judge.Enabled = true
 
 	if err := yaml.Unmarshal(data, c); err != nil {
+		return fmt.Errorf("unmarshal config: %w", err)
+	}
+	if err := checkAutonomyName(data); err != nil {
 		return fmt.Errorf("unmarshal config: %w", err)
 	}
 

@@ -56,9 +56,9 @@ type UpdateResult struct {
 	TemplateKept string
 	// TemplateBackup names the backup taken before Template replaced the file.
 	TemplateBackup string
-	// DeliveryNotice is true when the refreshed orchestrator file delivers
-	// without asking and the user has not chosen autonomy.delivery.
-	DeliveryNotice bool
+	// AutonomyNotice announces the autonomy defaults when the refresh brings
+	// them to the project; empty when there is nothing to announce.
+	AutonomyNotice string
 }
 
 // Update refreshes installed skills from the embedded set and the files archon
@@ -138,8 +138,10 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 	result.HarnessFiles = plan.names()
 	result.TemplateKept = plan.TemplateKept
 	result.TemplateBackup = plan.TemplateBackup
-	result.DeliveryNotice = cfg.Autonomy.Delivery == "" &&
-		slices.Contains(result.HarnessFiles, filepath.Base(templateFilePath(opts.ProjectDir, agentName)))
+	templatePath := templateFilePath(opts.ProjectDir, agentName)
+	if slices.Contains(result.HarnessFiles, filepath.Base(templatePath)) && !HasAutonomyRules(templatePath) {
+		result.AutonomyNotice = AutonomyNotice(cfg.Autonomy, opts.Check)
+	}
 
 	// Scenario: "No gaps reports already up to date" — nothing to do, write nothing.
 	if len(report.Added) == 0 && len(report.Changed) == 0 && len(report.Orphaned) == 0 && len(plan.Files) == 0 {

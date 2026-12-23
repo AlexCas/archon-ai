@@ -79,3 +79,27 @@ func TestAutonomyRejectsKeysItWouldIgnore(t *testing.T) {
 		}
 	}
 }
+
+func TestAutonomyRejectsMisplacedSection(t *testing.T) {
+	load := func(yml string) error {
+		var c Config
+		return c.Load(fstest.MapFS{".archon/config.yaml": {Data: []byte("agent: claude\n" + yml + "\n")}})
+	}
+	for key, bad := range map[string]string{
+		"Autonomy":     "Autonomy: {delivery: commit}",
+		"AUTONOMY":     "AUTONOMY: {delivery: commit}",
+		"autonmy":      "autonmy: {delivery: commit}",
+		"autonomía":    "autonomía: {delivery: commit}",
+		"delivery":     "delivery: commit",
+		"SDD_approval": "SDD_approval: phase",
+	} {
+		if err := load(bad); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "autonomy") {
+			t.Errorf("%s accepted: %v", bad, err)
+		}
+	}
+	for _, ok := range []string{"", "team: core", "automation: {on: true}", "autonomy: {delivery: push}"} {
+		if err := load(ok); err != nil {
+			t.Errorf("%q rejected: %v", ok, err)
+		}
+	}
+}

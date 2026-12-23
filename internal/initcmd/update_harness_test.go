@@ -294,28 +294,55 @@ func TestUpdate_AgentOverrideLeavesHarnessFiles(t *testing.T) {
 	}
 }
 
-func TestUpdate_AnnouncesAutomaticDelivery(t *testing.T) {
+func TestUpdate_AnnouncesTheNewDefaults(t *testing.T) {
 	home, project := harnessProject(t, "claude")
 	path := filepath.Join(project, "CLAUDE.md")
 	stale := func() { writeFile(t, path, appendTemplateMarker("old rules\n")) }
 
 	stale()
-	if res := runUpdate(t, home, project, nil); !res.DeliveryNotice {
-		t.Error("new rules without an autonomy choice were not announced")
+	check := runUpdate(t, home, project, func(o *UpdateOptions) { o.Check = true })
+	if !strings.HasPrefix(check.AutonomyNotice, "After the update, Archon will push") {
+		t.Errorf("--check does not word the notice as pending: %q", check.AutonomyNotice)
 	}
-	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+	if res := runUpdate(t, home, project, nil); !strings.HasPrefix(res.AutonomyNotice, "Archon now pushes") {
+		t.Errorf("new rules without an autonomy choice were not announced: %q", res.AutonomyNotice)
+	}
+	if res := runUpdate(t, home, project, nil); res.AutonomyNotice != "" {
 		t.Error("announced again with nothing refreshed")
 	}
 	cfg := &config.Config{HomeDir: project}
 	if err := cfg.Load(os.DirFS(project)); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Autonomy.Delivery = "commit"
+	cfg.Autonomy = config.Autonomy{Delivery: "commit", SDDApproval: "phase"}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}
 	stale()
-	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+	if res := runUpdate(t, home, project, nil); res.AutonomyNotice != "" {
 		t.Error("announced although the user already chose")
+	}
+}
+
+func TestAutonomyNotice(t *testing.T) {
+	const push, plan = "autonomy.delivery commit", "autonomy.sdd_approval phase"
+	for _, pending := range []bool{false, true} {
+		for _, c := range []struct {
+			in         config.Autonomy
+			push, plan bool
+		}{
+			{config.Autonomy{}, true, true},
+			{config.Autonomy{Delivery: "pr"}, false, true},
+			{config.Autonomy{SDDApproval: "plan"}, true, false},
+			{config.Autonomy{Delivery: "commit", SDDApproval: "phase"}, false, false},
+		} {
+			n := AutonomyNotice(c.in, pending)
+			if strings.Contains(n, push) != c.push || strings.Contains(n, plan) != c.plan {
+				t.Errorf("%+v pending=%v: %q", c.in, pending, n)
+			}
+			if pending && strings.Contains(n, "now") {
+				t.Errorf("a pending notice says it already happened: %q", n)
+			}
+		}
 	}
 }

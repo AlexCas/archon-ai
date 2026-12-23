@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -336,6 +337,15 @@ func (m Model) saveConfig() tea.Cmd {
 	return func() tea.Msg {
 		// Clone config before mutation so we can rollback on failure
 		cfg := m.config.Clone()
+		// No tab edits autonomy, so the file wins: the user may have restricted it
+		// while the TUI was open.
+		disk := &config.Config{}
+		switch err := disk.Load(os.DirFS(m.projectDir)); {
+		case err == nil:
+			cfg.Autonomy = disk.Autonomy
+		case !errors.Is(err, fs.ErrNotExist):
+			return fmt.Errorf("config not saved: %w", err)
+		}
 		m.modelsTab.applyToConfig(cfg)
 		m.judgeTab.applyToConfig(cfg)
 		m.mutationTab.applyToConfig(cfg)
@@ -345,6 +355,11 @@ func (m Model) saveConfig() tea.Cmd {
 
 		if err := cfg.Save(); err != nil {
 			return fmt.Errorf("save config: %w", err)
+		}
+
+		var notice string
+		if !initcmd.HasAutonomyRules(filepath.Join(m.projectDir, templateFileName(cfg.Agent))) {
+			notice = initcmd.AutonomyNotice(cfg.Autonomy, false)
 		}
 
 		// Regenerate orchestrator template to reflect updated config
@@ -379,8 +394,15 @@ func (m Model) saveConfig() tea.Cmd {
 		// Only update in-memory config after save, regenerate, and merge succeed
 		m.config = cfg
 
-		return "✓ Configuration saved"
+		return withNotice("✓ Configuration saved", notice)
 	}
+}
+
+func withNotice(status, notice string) string {
+	if notice == "" {
+		return status
+	}
+	return status + "\n" + notice
 }
 
 // regenerateTemplate re-renders the orchestrator markdown file (CLAUDE.md or
@@ -461,7 +483,7 @@ func (m Model) runAgentInit(agent string, overwrite bool) tea.Cmd {
 
 		return agentInitDoneMsg{
 			cfg:     reloaded,
-			summary: fmt.Sprintf("✓ Agent initialized: %s (%d skills)", result.Agent, result.ExtractedCount),
+			summary: withNotice(fmt.Sprintf("✓ Agent initialized: %s (%d skills)", result.Agent, result.ExtractedCount), result.AutonomyNotice),
 		}
 	}
 }
