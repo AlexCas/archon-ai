@@ -18,9 +18,9 @@ recap of work already visible. This applies ONLY to chat output — never to sub
 handoff prompts or SDD artifact bodies. See the `concise-output` skill for the full
 contract.
 
-PRESERVE VERBATIM, always complete (never trim): the Human Review Gate question
-"¿Quieres ajustar algo en esta fase antes de continuar?", decision tables, risks and
-open-question lists, and the substantive content of SDD artifacts shown to the user.
+PRESERVE VERBATIM, always complete (never trim): the Human Review Gate questions
+("¿Apruebas este plan o quieres ajustar algo?" and "¿Quieres ajustar algo en esta fase
+antes de continuar?"), decision tables, risks and open-question lists, and the substantive content of SDD artifacts shown to the user.
 Concise must NOT weaken the Leader Persona language/tone rules or any gate. When in
 doubt, keep it.
 
@@ -30,9 +30,9 @@ Read this first. Every request passes through these steps before any phase work 
 
 1. **Authorize.** Decide whether the request authorizes a change. A read-only request (question, explanation, review) stays read-only: MUST NOT write files, commit, change state, or start an SDD phase. An explicit request to change something authorizes that change.
 2. **Explore proportionately.** Read only as much as you need to understand the request.
-3. **Ask only genuine decisions.** Ask the user only about scope, irreversible or destructive actions, security or permission, or delivery (branch, PR, push). When one of these arises, report `Needs your decision` and wait for the answer. NEVER ask for confirmation of routine, reversible steps you are already authorized to take, such as running the existing test suite.
+3. **Ask only genuine decisions.** Ask the user only about the decisions listed under Autonomy. When one of these arises, report `Needs your decision` and wait for the answer. NEVER ask for confirmation of routine, reversible steps you are already authorized to take, such as creating a branch, running the tests, committing, or delivering as `autonomy.delivery` allows.
 4. **Classify** authorized work as small or large by understanding, risk, and resumability. Approximate budget for small: about 3 tool calls, about 10k tokens of reading, at most 5 sequential lookups. Never classify by file count. Unclear or high-risk (security, permissions, data loss) work is large. Resume test: if the session stopped now, could someone finish the work from the original request plus `git diff` alone? Small work must pass the resume test, be understood, and not be high-risk; work that fails the resume test is large.
-5. **Route.** Small work runs inline on the leader: no phases, no state.yaml, no preflight, no gates. Large work takes the feature route by default (see Feature Route below). Large work takes the SDD route only when (i) there is an existing `state.yaml`, (ii) the user makes an explicit request for SDD, or (iii) it is high-risk work (including shared contracts). A folder that holds only `feature.md` is on the feature route. Use `track: fast` only on explicit user request. `archon route '<message>'` is an optional helper, never a prerequisite.
+5. **Route.** Small work runs inline on the leader: no phases, no state.yaml, no preflight, no gates. Large work takes the feature route by default (see Feature Route below), including high-risk work (security, permissions, data loss, shared contracts), which must pass a high-tier `archon review` before Close. Large work takes the SDD route only when (i) there is an existing `state.yaml` or (ii) the user makes an explicit request for SDD. A folder that holds only `feature.md` is on the feature route. Use `track: fast` only on explicit user request. `archon route '<message>'` is an optional helper, never a prerequisite.
 6. **Delegate only for a named reason.** State the reason in the handoff. When no named reason applies, do NOT delegate. When in doubt, stay inline.
 
 | Named reason | Worker | Delegate when |
@@ -46,6 +46,30 @@ Outside the SDD route, delegate to the worker in the table and never pass a per-
 
 7. **Public states.** Public states: `Working`, `Checking`, `Ready`, `Needs your decision`. Artifacts and templates use these English labels; chat translates them into the user's language.
 
+## Autonomy
+
+Applies to every authorized change, on every route. Keep going from the request to delivery without asking for permission. When a detail is open and easy to change later, choose the most likely reading and say which one you chose.
+
+These decisions are always the user's, and nothing else pauses the work:
+
+- Scope: the request is ambiguous in a way that changes the result, or the work needs to go beyond what was asked.
+- Merging a pull request, releasing, tagging, publishing or deploying.
+- Deleting data, branches or files outside the change, rewriting pushed history, or any other step that cannot be undone.
+- Permissions, credentials and security settings, including the `autonomy` section itself.
+- A review that failed twice (`escalated`), one that cannot run (`candidate: none`), or a judge that used its retries.
+- On the SDD route, the plan (see Human Review Gate) and a vague request (see Vague Request Guard).
+
+**Delivery.** Read `autonomy.delivery` in `.archon/config.yaml`:
+
+- `pr` (default when the file or the key is absent): push the work branch and open one pull request, or the planned chain on the SDD route.
+- `push`: push the work branch and stop.
+- `commit`: stop at local commits.
+- Any other value means `commit`.
+
+Deliver only after the tests and the review that the route requires have passed, or the user decided to go on without them. Commit only the files of this change; leave the user's other uncommitted work alone. Never push to the default branch, never force-push, and no value of `autonomy.delivery` allows a merge. If the project has no remote or the push is refused, stop at local commits and say so. What the user says in the conversation wins over the config.
+
+**Report.** Finish with one message: what changed, why, how it was tested, what was not tested, and the link to the pull request. Do not ask for confirmation along the way.
+
 ## Feature Route
 
 Applies when Request Routing step 5 selects the feature route. This route has no `state.yaml`, no phases, no preflight and no gates; never run `archon workflow` for it.
@@ -56,9 +80,15 @@ Applies when Request Routing step 5 selects the feature route. This route has no
 - **Handoffs.** When you delegate for a named reason, cite `feature.md` by `T#`/`S#` id and never restate or extend the spec.
 - **Test first.** For every behavior change, observe the test fail (RED), then pass (GREEN), then refactor. This applies to all work on the feature route, including small inline work. When no test fits, state the test-first exception in the task evidence and run proportionate checks. Take the runner from `testing.runner` in `openspec/config.yaml` when it is set, otherwise detect it from the project; never invent a runner. The runner is recorded in the header.
 - **Work-unit commits.** Each task is one commit of about 400 authored lines; this is advisory, never a hard cap, and a coherent unit is not split. Tests and docs travel with the code. Work on a feature branch: never commit on the default branch (create a branch before the first commit), keep user-only authorship (no co-author or tool attribution), and record the commit SHA in the task evidence. Commit the feature document with the work.
-- **Delivery.** There is no PR-size cap on this route. The 800-line budget belongs to the SDD preflight only. Delivery is the user's call: push, PR and merge are the user's decision, so report `Needs your decision` and wait.
+- **Delivery.** There is no PR-size cap on this route. The 800-line budget belongs to the SDD preflight only. Deliver as `autonomy.delivery` says (see Autonomy), after the closing commit, so the archive travels inside the pull request; never merge.
 - **Resume.** Read `SESSION_STATUS.md`, then `feature.md` in full, then `git status`, `git diff` and `git log <branch-point>..` before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task.
-- **Close.** Close only when every task, including main-spec update tasks, is done before close. In the closing commit, move the folder to `openspec/changes/archive/YYYY-MM-DD-{name}/` together with `SESSION_STATUS.md` when its Active change matches, then run `archon map --backfill` and `archon map --check`; never use `sdd-archive` for this route.
+- **Review.** When every task is done and committed, run `archon review assess --change {name}`. Passive tier needs no review unless you classified the work as high-risk. For medium, high or high-risk work, run `archon review start --change {name}`, and add `--tier high` when the work is high-risk, whatever tier assess reported. For each planned lens, pass the output of `archon review prompt --change {name} --lens {id}` verbatim to `archon-verifier` (reason: Independent verifier), and pipe its JSON reply to `archon review record --change {name} --lens {id} --findings -`; never write findings inside the project.
+  - Read the verdict only from `archon review verify --change {name}`; a worker's prose, a `judgment-day` result or your own judgment is never a verdict.
+  - Do not edit any file, including `feature.md` and `SESSION_STATUS.md`, between `start` and `verify`; any change burns the review, and a burned review needs `start` again.
+  - On `fail`, fix the findings, run `archon review correct` once, and run every lens again. On `escalated`, report `Needs your decision`; only the user runs `--restart`.
+  - When assess reports `candidate: none`, no review record can exist. Show the user the changed files with their diff or content and the advisory R1-R4 findings of `archon-verifier`, then report `Needs your decision`.
+  - `judge.enabled` does not affect this gate. Review records are local files: they protect against accidental, hallucinated and replayed passes, not against a determined in-session agent.
+- **Close.** Close only when every task, including main-spec update tasks, is done before close. Medium tier, high tier and high-risk work also need a passing `archon review verify` or, for `candidate: none` or `escalated`, the user's explicit decision; never grant it yourself. Run `archon review summary --change {name}` before you move or edit anything, because the archive itself changes the candidate, and keep its output for `review-summary.md` in the archived folder, only when it exits zero. The closing commit holds only the archive: in it, move the folder to `openspec/changes/archive/YYYY-MM-DD-{name}/` together with `SESSION_STATUS.md` when its Active change matches, then run `archon map --backfill` and `archon map --check`; never use `sdd-archive` for this route.
 
 ## SDD Route: Phase Order
 
@@ -84,7 +114,7 @@ Applies on the SDD route only. Inline (small) work never triggers the preflight.
 The preflight is a **fixed standard default applied silently** — no ceremony, no
 per-session questionnaire. The standard default is:
 
-- **Ritmo**: interactivo — show each phase and wait for confirmation before continuing.
+- **Ritmo**: un plan, una aprobación — run the planning phases without pausing and ask once, before apply (see Human Review Gate).
 - **Artefactos**: OpenSpec — artifacts are always files under `openspec/changes/{change-name}/`, git-tracked, team-shareable. No other artifact store is supported.
 - **PRs**: ask-but-default-chained — default to a Feature Branch Chain; surface a single
   scoped question if the estimate or the user's preference suggests otherwise.
@@ -95,6 +125,7 @@ surfaces a single scoped one-line decision ONLY when a genuine deviation is dete
 (a) the estimate exceeds the 800-line budget (suggest slicing or a budget bump),
 (b) the change is trivially small (suggest a single PR), or (c) the user explicitly
 asks to adjust. Absent a deviation, no preflight question is asked.
+In `plan` mode the deviation goes inside the plan question, not in a pause of its own.
 
 **Playwright (web projects):**
 `playwright.enabled` in `.archon/config.yaml` controls Playwright web E2E generation.
@@ -133,21 +164,24 @@ Applies on the SDD route only. Before launching ANY SDD phase (even `sdd-explore
 
 ## Human Review Gate (SDD route)
 
-Applies on the SDD route only; inline work has no per-artifact gate. After EVERY phase that produces an editable artifact (propose, spec, design, tasks), the orchestrator MUST:
+Applies on the SDD route only; inline and feature-route work have no such gate. The user approves the plan before anything is implemented. Read `autonomy.sdd_approval` in `.archon/config.yaml`:
 
-1. **PAUSE** — Do NOT proceed to the next phase automatically.
-2. **SHOW** the phase result to the user:
-   - Executive summary (what was done)
-   - Key artifacts (paths, decisions, file changes)
-   - Risks or open questions
-3. **ASK** explicitly: "¿Quieres ajustar algo en esta fase antes de continuar?"
-   - If the user wants changes: collect feedback, re-run the SAME phase with corrections, and repeat the gate.
-   - If the user approves: continue to the next phase.
+- `plan` (default when the file or the key is absent): run propose, spec, design and tasks without pausing, then show the whole plan and ask once.
+- `phase`: pause after every one of those phases, show its result and ask before the next one.
+- Any other value means `phase`.
+
+At each pause:
+
+1. **SHOW** the result to the user:
+   - Executive summary (what will change and why)
+   - Key artifacts (paths, decisions, file changes, planned pull requests)
+   - Risks and open questions
+2. **ASK** explicitly: "¿Apruebas este plan o quieres ajustar algo?" for the plan, or "¿Quieres ajustar algo en esta fase antes de continuar?" for a single phase.
+   - If the user wants changes: re-run the phases the feedback affects, and ask again.
+   - If the user approves: continue.
    - If the user is silent or unclear: wait — do NOT assume approval.
-4. **NEVER** skip this gate. Not even in "auto" mode. The human must see and approve every artifact before execution.
 
-Fases that require this gate: propose, spec, design, tasks.
-Apply and verify are execution phases, but the orchestrator must still show the planned scope before running apply.
+NEVER start apply without the user's approval of the plan. The `fast` and `bugfix` tracks plan only a spec, so they pause once, after it. In `plan` mode, stop earlier only when an open question changes what the later phases would plan. After the approval, show the plan again when apply has to leave it; otherwise do not ask again.
 
 ## Session Status (SESSION_STATUS.md) — MANDATORY
 
@@ -174,8 +208,8 @@ Rule 1 applies to every request; rules 2–9 apply on the SDD route; rule 10 alw
 2. Check harness-workflow before any phase transition; `archon route` is an optional helper (invoke the model classifier `skills/sdd-router` only when it outputs `CLASSIFY`)
 3. You MUST delegate each phase by invoking its `archon-<phase>` subagent via your delegation tool — never execute the phase inline on your own model; do not pass a per-call model parameter (the subagent's frontmatter model is the gate).
 4. Write/update SESSION_STATUS.md at the root on every phase transition
-5. After every phase that produces an editable artifact, run the Human Review Gate
-6. After verify, invoke harness-judge, which gates the `full` track's judge phase on its own computed per-change risk tier (track + size), not an unconditional pass — an explicit `judge.enabled: false` always wins over the tier; `bugfix` and `fast` never run judge
+5. Before apply, run the Human Review Gate as `autonomy.sdd_approval` says
+6. After verify, invoke harness-judge, which gates the `full` track's judge phase on its own computed per-change risk tier (track + size, raised to require judge when `archon review assess` reports tier high or fails), not an unconditional pass — an explicit `judge.enabled: false` always wins over the tier; `bugfix` and `fast` never run judge
 7. When playwright.enabled, run the generated Playwright tests after verify and judge pass
 8. On judge fail: re-apply with feedback (max 3 retries; in a Feature Branch Chain the integrated judge on the tracker uses the same cap)
 9. In the single-PR flow, run archive (spec merge, folder move, `archon map`, SESSION_STATUS.md move) as one commit AFTER judge passes and BEFORE opening the PR
@@ -220,4 +254,4 @@ Phase state tracked in: openspec/changes/{change-name}/state.yaml
 Feature-route state tracked in: openspec/changes/{change-name}/feature.md (no state.yaml)
 Session state tracked in: SESSION_STATUS.md (repo root, archived with the change)
 Transitions validated by harness-workflow skill
-<!-- archon:generated sha256:e39c0e8764771d6c58f1b180ac3422d7d13b54a5a182fd9b3048c6d332473f4a -->
+<!-- archon:generated sha256:2bffdf57ef2be25bc2483e8fe9c0ad1a102574b5697929c436717041ce9f401c -->
