@@ -375,6 +375,11 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 				fmt.Fprintf(stdout, "  Your previous orchestrator file %s as %s\n", verb, result.TemplateBackup)
 			}
 
+			if result.DeliveryNotice {
+				fmt.Fprintln(stdout, "\nArchon now pushes the work branch and opens the pull request without asking; merging stays with you.\n"+
+					"  Run 'archon config set autonomy.delivery commit' to keep the work local.")
+			}
+
 			fmt.Fprintf(stdout, "\nScope: skills are machine-wide (%s) — this refresh affects all symlinked projects.\n", result.GlobalSkillsDir)
 
 			if result.CopyMode {

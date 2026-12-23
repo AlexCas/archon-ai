@@ -390,8 +390,8 @@ Scenario: Inline work skips the preflight
 On the SDD route the Human Review Gate MUST fire as `autonomy.sdd_approval` in
 `.archon/config.yaml` says. `plan` (the default when absent or empty) MUST run the planning phases
 (propose, spec, design, tasks) without pausing, then show the whole plan and ask once.
-`phase` MUST pause after each of them; any other value or an unreadable file MUST
-mean `phase`. The approval MUST be recorded in `SESSION_STATUS.md`. Apply MUST NOT
+`phase` MUST pause after each of them; any other value, an unknown key in
+the section or an unreadable file MUST mean `phase`. The approval MUST be recorded in `SESSION_STATUS.md`. Apply MUST NOT
 start without the user's approval, and silence is not approval. `fast` and `bugfix` plan only
 a spec, so they pause once, after it. In `plan` mode the leader MAY stop earlier only when an
 open question changes what the later phases would plan, and MUST show the plan again when

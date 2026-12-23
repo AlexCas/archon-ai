@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -52,6 +53,9 @@ type Autonomy struct {
 	SDDApproval string `yaml:"sdd_approval,omitempty"` // "plan" (default) | "phase"
 }
 
+// autonomyKeys lists the YAML keys of Autonomy; a new field needs its key here.
+var autonomyKeys = []string{"delivery", "sdd_approval"}
+
 // UnmarshalYAML rejects unknown keys: a typo such as "delivry: commit" would
 // otherwise turn the restriction the user wrote into the default.
 func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
@@ -59,8 +63,8 @@ func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: autonomy must be a mapping", n.Line)
 	}
 	for i := 0; i < len(n.Content); i += 2 {
-		if k := n.Content[i]; k.Value != "delivery" && k.Value != "sdd_approval" {
-			return fmt.Errorf("line %d: unknown key %q in autonomy (supported: delivery, sdd_approval)", k.Line, k.Value)
+		if k := n.Content[i]; !slices.Contains(autonomyKeys, k.Value) {
+			return fmt.Errorf("line %d: unknown key %q in autonomy (supported: %s)", k.Line, k.Value, strings.Join(autonomyKeys, ", "))
 		}
 	}
 	type plain Autonomy
@@ -78,7 +82,8 @@ var (
 // cautious one when the value is unknown.
 func (a Autonomy) EffectiveDelivery() string { return effectiveMode(a.Delivery, DeliveryModes) }
 
-// EffectiveSDDApproval is EffectiveDelivery for the SDD plan approval.
+// EffectiveSDDApproval returns "plan" when unset and "phase" when the value is
+// unknown.
 func (a Autonomy) EffectiveSDDApproval() string {
 	return effectiveMode(a.SDDApproval, SDDApprovalModes)
 }

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/archon-ai/archon/internal/config"
 	"github.com/archon-ai/archon/internal/scaffold"
@@ -55,6 +56,9 @@ type UpdateResult struct {
 	TemplateKept string
 	// TemplateBackup names the backup taken before Template replaced the file.
 	TemplateBackup string
+	// DeliveryNotice is true when the refreshed orchestrator file delivers
+	// without asking and the user has not chosen autonomy.delivery.
+	DeliveryNotice bool
 }
 
 // Update refreshes installed skills from the embedded set and the files archon
@@ -134,6 +138,8 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 	result.HarnessFiles = plan.names()
 	result.TemplateKept = plan.TemplateKept
 	result.TemplateBackup = plan.TemplateBackup
+	result.DeliveryNotice = cfg.Autonomy.Delivery == "" &&
+		slices.Contains(result.HarnessFiles, filepath.Base(templateFilePath(opts.ProjectDir, agentName)))
 
 	// Scenario: "No gaps reports already up to date" — nothing to do, write nothing.
 	if len(report.Added) == 0 && len(report.Changed) == 0 && len(report.Orphaned) == 0 && len(plan.Files) == 0 {

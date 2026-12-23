@@ -75,12 +75,13 @@ ambiguity that changes the result; merge, release, tag, publish or deploy; delet
 the change, rewriting pushed history or any other step that cannot be undone; permissions,
 credentials and security settings, including the `autonomy` section; a review that is
 `escalated` or has `candidate: none`, or a judge that used its retries; and, on the SDD route,
-the approvals set by `autonomy.sdd_approval`, a vague request and whether an unidentified
-project is web.
+the approvals set by `autonomy.sdd_approval`, a vague request, a preflight deviation in `phase` mode
+and whether an unidentified project is web. So do outgoing commits that hold credentials,
+private data or work that is not part of the change: the leader MUST read them before a push.
 
 `autonomy.delivery` in `.archon/config.yaml` MUST be read as `pr` when absent or empty (push the work
 branch and open the pull request), `push` (push and stop) or `commit` (stop at local
-commits); any other value or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
+commits); any other value, an unknown key in the section or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
 default branch or a force-push. Delivery MUST wait for the tests and the review the route
 requires, or for the user's decision to go on without them, and MUST commit only the files of
 the change. What the user says in the conversation wins over the config. The leader MUST end
@@ -90,7 +91,8 @@ with one report: what changed, why, how it was tested, what was not, and the pul
 `autonomy.sdd_approval`; `archon config get` MUST print the value in force; `archon update`
 and a repeated `archon init` MUST keep the section as it is, and absent when it is absent. An
 unknown key in the section MUST be an error, never ignored. When the push works and the pull
-request cannot be opened, the leader MUST report both facts.
+request cannot be opened, the leader MUST report both facts. `archon update` MUST announce the
+automatic delivery when it refreshes the orchestrator file and the user has not chosen a mode.
 
 #### Scenario: Reviewed work is delivered without asking
 

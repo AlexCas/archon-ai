@@ -1105,3 +1105,27 @@ func TestConfigCmd_Autonomy(t *testing.T) {
 		}
 	}
 }
+
+// The root command silences errors, so a rejected value has to print its reason.
+func TestConfigCmd_ErrorsReachTheUser(t *testing.T) {
+	tmpDir := setupProjectWithConfig(t)
+	t.Chdir(tmpDir)
+	run := func(args ...string) (string, int) {
+		var out, errb bytes.Buffer
+		root := newRootCmd(&out, &errb)
+		root.SetArgs(append([]string{"config"}, args...))
+		code := exitCode(&errb, root.Execute())
+		return errb.String(), code
+	}
+	if e, code := run("set", "autonomy.delivery", "bogus"); code != 1 || !strings.Contains(e, "supported: pr, push, commit") {
+		t.Errorf("set: %d %q", code, e)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, ".archon", "config.yaml"), []byte("autonomy: {delivry: commit}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"get", "autonomy.delivery"}, {"set", "autonomy.delivery", "push"}, {"list"}} {
+		if e, code := run(args...); code != 1 || !strings.Contains(e, "delivry") {
+			t.Errorf("%v: %d %q", args, code, e)
+		}
+	}
+}

@@ -25,6 +25,16 @@ func newConfigCmd(stdout, stderr io.Writer) *cobra.Command {
 		newConfigGetCmd(stdout, stderr),
 		newConfigListCmd(stdout, stderr),
 	)
+	// The root command silences errors; an exitError is printed.
+	for _, sub := range cmd.Commands() {
+		run := sub.RunE
+		sub.RunE = func(cmd *cobra.Command, args []string) error {
+			if err := run(cmd, args); err != nil {
+				return &exitError{Code: 1, Err: err}
+			}
+			return nil
+		}
+	}
 
 	return cmd
 }
