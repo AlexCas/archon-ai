@@ -18,6 +18,9 @@ orchestrating model's in-conversation reasoning. The cap (3), the accumulated-fe
 behavior, and the `blocked`/`max_retries_exceeded: true` contract on the 4th failure are
 unchanged — only where the count lives changes.
 
+The odd-review delta makes [[odd-review]] `archon review assess` a raise-only input to the
+risk tier, and deprecates `judgment-day` in place, which replaces the "untouched" note above.
+
 ## MODIFIED Requirements
 
 ### Requirement: Single Focused Judge in the SDD Path
@@ -137,8 +140,12 @@ Scenario: Re-apply loop and retry cap are unchanged
 `sdd-explore`'s size classification (`small`/`substantial`/`unknown`). A `full`-track
 change classified `substantial` or `unknown` MUST compute a tier that requires the
 full single judge. A `full`-track change classified `small` MAY compute a
-skip-eligible tier. The computed tier MUST NOT override an explicit
-`judge.enabled: false`, which always wins per the requirement above.
+skip-eligible tier. Step 0a MUST then run `archon review assess --json` for the change:
+content tier `high` (including `candidate: none`) MUST make the tier require the full
+single judge; a failed or unavailable assess MUST be treated as `high`. Step 0a MUST only
+raise: content tier `passive` or `medium` MUST NOT lower or skip a tier that requires judge.
+The computed tier MUST NOT override an explicit `judge.enabled: false`, which always wins
+per the requirement above.
 
 #### Scenario: Substantial full-track change always requires judge
 
@@ -156,19 +163,62 @@ Scenario: Substantial full-track change always requires judge
 @edge
 Scenario: Small full-track change computes a skip-eligible tier
   Given a full-track change classified small by sdd-explore
+  And archon review assess reports tier passive
   And judge.enabled is not explicitly false
   When harness-judge computes the risk tier at Step 0
   Then the tier is skip-eligible
 ```
 
+#### Scenario: Content-high forces judge for a small change
+
+```gherkin
+@happy
+Scenario: Content-high forces judge for a small change
+  Given a full-track change classified small
+  And archon review assess reports tier high
+  When harness-judge runs Step 0a
+  Then the tier requires the full single judge
+```
+
+#### Scenario: Content tier never skips judge
+
+```gherkin
+@security @error
+Scenario: Content tier never skips judge
+  Given a full-track change classified substantial
+  And archon review assess reports tier passive
+  When harness-judge runs Step 0a
+  Then the system MUST NOT skip or lighten the judge
+```
+
+#### Scenario: Assess failure fails closed
+
+```gherkin
+@security @error
+Scenario: Assess failure fails closed
+  Given a full-track change classified small
+  And archon review assess exits with an error
+  When harness-judge runs Step 0a
+  Then the tier MUST NOT be skip-eligible
+```
+
+#### Scenario: Explicit judge.enabled false still wins
+
+```gherkin
+@edge
+Scenario: Explicit judge.enabled false still wins
+  Given judge.enabled is false and archon review assess reports tier high
+  When harness-judge runs Step 0
+  Then the archon-judge subagent is not invoked
+```
+
 ## ADDED Requirements
 
-### Requirement: judgment-day Remains Standalone and Untouched
+### Requirement: judgment-day Deprecated
 
-The `judgment-day` skill MUST remain unchanged by the single-judge model and MUST NOT be
-invoked by the SDD path. It MUST remain a standalone, opt-in skill activated only when the
-user explicitly requests it (e.g. "juzgar", "dual review", "adversarial review"). The SDD
-`judge` phase MUST NOT trigger `judgment-day` automatically.
+The `judgment-day` skill MUST remain embedded and MUST start with a deprecation notice that
+names `archon review` as its replacement. The SDD `judge` phase MUST NOT invoke it. On an
+explicit user request the notice MUST be shown first; the legacy dual review MAY still run.
 
 #### Scenario: SDD judge does not invoke judgment-day
 
@@ -181,13 +231,22 @@ Scenario: SDD judge does not invoke judgment-day
   And only the single archon-judge review is performed
 ```
 
-#### Scenario: judgment-day still runs on explicit request
+#### Scenario: Deprecated skill points to archon review
 
 ```gherkin
 @happy
-Scenario: judgment-day still runs on explicit request
-  Given the user explicitly asks for a dual/adversarial review ("juzgar")
-  When the request is processed
-  Then judgment-day runs its standalone dual review unchanged
-  And this is independent of the SDD judge phase
+Scenario: Deprecated skill points to archon review
+  Given the embedded skills/judgment-day/SKILL.md
+  When its body is read
+  Then it opens with a deprecation notice naming "archon review"
+```
+
+#### Scenario: Deprecated skill is never a gate
+
+```gherkin
+@security
+Scenario: Deprecated skill is never a gate
+  Given a judgment-day run reported "pass"
+  When the feature-route Close or the SDD judge checks for a verdict
+  Then the system MUST NOT accept the judgment-day result as a review verdict
 ```

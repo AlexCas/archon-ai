@@ -1,7 +1,6 @@
-phase: judge
-status: in_progress
+phase: archive
+status: completed
 size: substantial
-retry_count: 3
 history:
     - phase: explore
       status: in_progress
@@ -48,3 +47,12 @@ history:
     - phase: judge
       status: in_progress
       ts: "2026-12-23T21:23:41Z"
+    - phase: judge
+      status: completed
+      ts: "2026-12-23T21:49:36Z"
+    - phase: archive
+      status: in_progress
+      ts: "2026-12-23T21:49:36Z"
+    - phase: archive
+      status: completed
+      ts: "2026-12-23T21:49:36Z"

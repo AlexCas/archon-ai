@@ -43,6 +43,7 @@ Feature: ODD routing front door
     When the leader classifies the work
     Then it MUST NOT classify the work as small
 
+  # Requirement: Route by Size
   @happy
   Scenario: Small work runs inline
     Given authorized work classified small
@@ -100,7 +101,7 @@ Feature: ODD routing front door
 
   @happy
   Scenario: Large work takes the feature route
-    Given authorized, non-high-risk work classified large with no existing change
+    Given authorized work classified large with no existing change
     When the leader routes it
     Then it creates openspec/changes/{name}/feature.md and no state.yaml
 
@@ -111,12 +112,18 @@ Feature: ODD routing front door
     Then the existing SDD flow and its gates apply
     And fast is not selected unless the user explicitly asked for it
 
-  @security @error
-  Scenario: High-risk large work stays on SDD
-    Given authorized large work changing permission handling
+  @happy
+  Scenario: High-risk large work stays on the feature route behind a high-tier review
+    Given authorized large work changing permission handling and no state.yaml
     When the leader routes it
-    Then it MUST NOT take the feature route
-    And the SDD route with its gates applies
+    Then it takes the feature route
+    And Close requires a passing high-tier archon review verdict
+
+  @security @error
+  Scenario: High-risk work cannot close without review
+    Given high-risk feature-route work with no passing, unburned high-tier verdict
+    When the leader would close the change
+    Then it MUST NOT close without a passing verdict or, when no candidate can be frozen, the user's explicit decision
 
   @happy
   Scenario: Rendered table names a worker per reason

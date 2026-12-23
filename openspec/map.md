@@ -23,7 +23,8 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[local-model-router]] — Specify the behavior of the hybrid phase-dispatch router: a deterministic code pre-router (`archon route`) plus a model classifier (`skills/sdd-router/SKILL.md`) that together resolve which SDD phase to target from a natural-language user message. This spec is the contract the verify phase tests against.
 - [[model-effort-variants]] — Let users pick an effort/reasoning level for reasoning-capable models in the TUI Models picker, persist it on `config.ModelRef.Effort`, and write it to `opencode.json` as the per-agent `variant` field — without any opencode plugin, variants cache, or embedded-asset subsystem (availability is derived from the existing `opencode.Model.Reasoning` flag).
 - [[model-ref]] — `ModelConfig` gains a structured `Roles` map (yaml `roles`) as the primary model knob for the [[odd-role-workers]]. Phase resolution now falls back through the phase's role before `default`. A config without roles stays byte-identical.
-- [[odd-feature-route]] — The default execution contract for large, non-high-risk work chosen by [[odd-routing]]: one git-tracked feature document holding the user's spec verbatim, test-first tasks, advisory work-unit commits, resume from `SESSION_STATUS.md` plus git, and a close that archives the folder. No `state.yaml`, phases, or per-artifact gates. Prose rendered by `archon init` into `CLAUDE.md` and `AGENTS.md`.
+- [[odd-feature-route]] — The default execution contract for large work, including high-risk work behind a high-tier review, chosen by [[odd-routing]]: one git-tracked feature document holding the user's spec verbatim, test-first tasks, advisory work-unit commits, resume from `SESSION_STATUS.md` plus git, and a close that archives the folder. No `state.yaml`, phases, or per-artifact gates. Prose rendered by `archon init` into `CLAUDE.md` and `AGENTS.md`.
+- [[odd-review]] — `archon review` is a deterministic Go controller (no LLM client). It freezes a candidate, classifies what changed, plans review lenses, stores structured findings, computes the verdict in Go, and burns authority when the candidate changes. Lenses are run by `archon-verifier` ([[odd-role-workers]]); the leader feeds their findings back.
 - [[odd-role-workers]] — Three role workers (`archon-explorer`, `archon-writer`, `archon-verifier`) that the ODD leader delegates to for a named reason, on Claude and OpenCode. `models.roles` is the primary model knob; `archon-<phase>` agents stay emitted for the SDD route until slice 5. Worker bodies are authored for this project (gentle-ai is untrusted reference: adapted, never copied; no Engram).
 - [[odd-routing]] — The ODD front door of the generated leader prompt (`CLAUDE.md` / `AGENTS.md`, rendered by `archon init`): authorize first, ask only for genuine decisions, classify size by understanding/risk/resumability, run small work inline, send large work to the [[odd-feature-route]] by default with SDD as a bounded fallback, and delegate only for a named reason. Each named reason names the [[odd-role-workers]] worker that receives it; SDD phase delegation (Rule 3) is unchanged. Prose-only; no Go runtime change.
 - [[opencode-model-cache]] — Define a structured reader for opencode's provider-keyed cache (`~/.cache/opencode/models.json`) that preserves the provider, degrades gracefully when the cache is absent, and serves as the primary catalog source in `ResolveModels` with the existing `opencode models` shell-out retained as a fallback (PR #45 preserved, not reverted).
@@ -47,12 +48,12 @@ this preamble is authored prose and is preserved across every regeneration. See
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
-| [odd-review](changes/odd-review/proposal.md) | judge | in_progress |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
 ### 2026-12-23
 - [harness-activation](changes/archive/2026-12-23-harness-activation/feature.md)
+- [odd-review](changes/archive/2026-12-23-odd-review/proposal.md)
 ### 2026-12-15
 - [odd-agents](changes/archive/2026-12-15-odd-agents/proposal.md)
 ### 2026-12-13
@@ -125,6 +126,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[local-model-router]] ← local-model-router, odd-routing
 - [[model-ref]] ← odd-agents
 - [[odd-feature-route]] ← odd-agents, odd-execution, odd-review
+- [[odd-review]] ← odd-review
 - [[odd-role-workers]] ← odd-agents, odd-review
 - [[odd-routing]] ← odd-agents, odd-execution, odd-review, odd-routing
 - [[opencode-phase-writers]] ← odd-agents

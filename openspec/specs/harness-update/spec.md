@@ -11,9 +11,9 @@ or resetting user config.
 ### Requirement: Skill refresh preserves user config
 
 `archon update` MUST refresh installed skills from the embedded set. It MUST preserve `models`,
-`playwright`, `mutation_testing`, `judge`, `created_at`, and `agent` in
+`playwright`, `mutation_testing`, `judge`, `review`, `created_at`, and `agent` in
 `.archon/config.yaml`; it MAY update only `harness_version`, `skill_count`, and
-`skill_inventory`.
+`skill_inventory`. An absent `review` section MUST stay absent.
 
 #### Scenario: Update refreshes skills without touching user edits or config
 
@@ -23,8 +23,29 @@ Scenario: Update refreshes skills without touching user edits or config
   When the user runs "archon update"
   Then the installed skills are refreshed from the embedded set
   And "CLAUDE.md" is left unchanged
-  And "models", "playwright", "mutation_testing", "judge", "created_at", and "agent" are preserved
+  And "models", "playwright", "mutation_testing", "judge", "review", "created_at", and "agent" are preserved
   And only "harness_version", "skill_count", and "skill_inventory" may change
+```
+
+#### Scenario: Update keeps added review patterns
+
+```gherkin
+@security @edge
+Scenario: Update keeps added review patterns
+  Given .archon/config.yaml with review patterns adding "billing/**" to Data
+  When the user runs "archon update"
+  Then the review section holds the same patterns after the update
+  And the system MUST NOT drop or reset any review pattern
+```
+
+#### Scenario: Absent review section stays absent
+
+```gherkin
+@edge
+Scenario: Absent review section stays absent
+  Given .archon/config.yaml without a review section
+  When the user runs "archon update"
+  Then no review section is written
 ```
 
 ### Requirement: Generated project files are refreshed without discarding edits
