@@ -25,13 +25,15 @@ Branch: `claude/project-thread-jsaujv` (from `master` at 17fc7e4). Delivery: pus
 - T3 (S4) inline, done. Same RED and GREEN as T2 for the template. Test-first exception: the skill wording has no test. Commit 3064343.
 - T4 (S1-S5) inline, done. Main specs odd-routing, odd-feature-route and harness-workflow, and README. Test-first exception: documents. Commit 3064343.
 - T5 (S1-S4) inline, done. Test-first exception: generated output. Only the new prose changed; models are the same and both files match. Commit 04e8b72.
-- Full suite at 3064343: passes, except two `internal/tui` tests that fail only when run as root.
+- T6 (S2-S4) inline, done. Findings of the first review cycle, which passed with advisories only: a repeated init and a mistyped key loosened the policy, delivery could not resume after the close, and some skills still asked twice. RED: the new checks failed. GREEN: `go test ./internal/config ./internal/initcmd`. Commit 38c5fe1.
+- Full suite at 38c5fe1: passes, except two `internal/tui` tests that fail only when run as root.
 
 ## Next step
 
-High-tier `archon review`, then close.
+Second high-tier `archon review`, because T6 changed the candidate, then close.
 
 ## Log
 
 - L1 (2026-12-23, verbatim): "Partiendo de como esta archon actualmente. Que podemos hacer para mantener su rol de arnes haciendo que solicite unicamente intervencion humana cuando sea necesario, documente lo que hace en cada change y se agilicen los cambios"
 - 2026-12-23, verbatim: "Entiendo. Si. Archon puede hacer push y abrir los prs"
+- 2026-12-23: the first `archon review` cycle (4 lenses, 0 blocking, 18 advisory) passed. Its findings were recorded condensed, with their original severity and category.
