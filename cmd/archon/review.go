@@ -23,7 +23,7 @@ func reviewErr(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, review.ErrInvalidBase), errors.Is(err, review.ErrLowerTier), errors.Is(err, review.ErrInvalidTier), errors.Is(err, review.ErrConfig):
+	case errors.Is(err, review.ErrInvalidBase), errors.Is(err, review.ErrLowerTier), errors.Is(err, review.ErrInvalidTier), errors.Is(err, review.ErrConfig), errors.Is(err, review.ErrUnknownLens):
 		return usageErr(err)
 	case errors.Is(err, review.ErrFindingsRejected):
 		return &exitError{Code: 3, Err: err}
@@ -117,6 +117,21 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// printReport writes the text render produces for the working directory. On
+// error nothing reaches stdout.
+func printReport(stdout io.Writer, render func(dir string) (string, error)) error {
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	out, err := render(dir)
+	if err != nil {
+		return reviewErr(err)
+	}
+	_, err = io.WriteString(stdout, out)
+	return err
+}
+
 func checkChange(name string) error {
 	if name == "" {
 		return nil
@@ -128,7 +143,7 @@ func checkChange(name string) error {
 }
 
 func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
-	cmd := &cobra.Command{Use: "review", Short: "Deterministic ODD review: assess and diff", Long: reviewLong}
+	cmd := &cobra.Command{Use: "review", Short: "Deterministic review of a frozen candidate", Long: reviewLong}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageErr(err) })
 
 	var change, base, tier string
@@ -363,6 +378,37 @@ func newReviewCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	correct.Flags().StringVar(&cChange, "change", "", "change name (required)")
 	correct.Flags().StringVar(&cTier, "tier", "", "raise the tier: passive|medium|high")
-	cmd.AddCommand(assess, diff, start, record, verify, status, correct)
+
+	var pChange, pLens string
+	prompt := &cobra.Command{
+		Use:   "prompt",
+		Short: "Print the handoff text of one lens (read-only)",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireChange(pChange); err != nil {
+				return err
+			}
+			return printReport(stdout, func(dir string) (string, error) { return review.LensPrompt(dir, pChange, pLens) })
+		},
+	}
+	prompt.Flags().StringVar(&pChange, "change", "", "change name (required)")
+	prompt.Flags().StringVar(&pLens, "lens", "", "lens id: M1, R1, R2, R3 or R4 (required)")
+
+	var mChange string
+	summary := &cobra.Command{
+		Use:   "summary",
+		Short: "Print the counts-only summary for the archive (read-only)",
+		Long:  long("Prints tier, lenses run, finding counts and the live verdict, without finding text or locations. Run it before the archive edits any file."),
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := requireChange(mChange); err != nil {
+				return err
+			}
+			return printReport(stdout, func(dir string) (string, error) { return review.Summary(dir, mChange) })
+		},
+	}
+	summary.Flags().StringVar(&mChange, "change", "", "change name (required)")
+
+	cmd.AddCommand(assess, diff, start, record, verify, status, correct, prompt, summary)
 	return cmd
 }

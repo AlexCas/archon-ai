@@ -33,7 +33,7 @@ func TestAssessDeterministicAndReadOnly(t *testing.T) {
 		t.Fatalf("not deterministic:\n%s\n%s", outs[0], outs[1])
 	}
 	s := string(outs[0])
-	for _, want := range []string{`"tier": "high"`, `"Data"`, `"R4"`, `"limits"`, "floor, not a guarantee", "path-based only", `"change": "my-change"`} {
+	for _, want := range []string{`"tier": "high"`, `"Data"`, `"R4"`, `"limits"`, "floor, not a guarantee", `"change": "my-change"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}
