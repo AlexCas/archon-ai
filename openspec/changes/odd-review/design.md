@@ -115,7 +115,7 @@ Added lines come from `diff-tree -p -U0 --no-renames --no-ext-diff --no-textconv
 | Shared contracts | `openspec/specs/**`, `**/*.proto`, `**/*.graphql`, `**/openapi*`, `**/swagger*`, `**/*.schema.json`, `**/api/**`, `**/cmd/**`, `**/*.d.ts`, `claude.md`, `agents.md` | `contract.cli` `cobra\.Command\{\|\.Flags\(\)\.` |
 | Concurrency | none | `conc.go` `\bgo (func\b\|[A-Za-z_][\w.]*\()`; `conc.sync` `\bsync\.\|\batomic\.\|\bchan\b\|threading\.\|asyncio\.\|Promise\.all` |
 | Delivery | `.github/workflows/**`, `.gitlab-ci.yml`, `**/dockerfile*`, `**/docker-compose*`, `**/makefile`, `**/.goreleaser*`, `**/install*.sh`, `go.mod`, `go.sum`, `**/package.json`, `**/*lock*`, `**/cargo.toml`, `**/pyproject.toml`, `**/requirements*.txt`, `**/*.tf`, `**/k8s/**`, `**/helm/**`, `**/deploy/**` | none |
-| No regression test | Derived: a source file (`.go .ts .tsx .js .jsx .py .rs .java .kt .rb .cs .c .cc .cpp .h .swift .php .scala .sh`) added or modified, and no test path touched (`*_test.*`, `*.test.*`, `*.spec.*`, `test_*.py`, `**/test/**`, `**/tests/**`, `**/__tests__/**`, `**/*.feature`) | none |
+| No regression test | Derived: a source file (`.go .ts .tsx .js .jsx .py .rs .java .kt .rb .cs .c .cc .cpp .h .swift .php .scala .sh`) added or modified, and no test path added or modified (a deleted test does not count) (`*_test.*`, `*.test.*`, `*.spec.*`, `test_*.py`, `**/test/**`, `**/tests/**`, `**/__tests__/**`, `**/*.feature`) | none |
 
 Over-matching (for example `author.go` hits `*auth*`) is accepted: the classifier is a floor, never a guarantee. Categories are emitted in fixed table order, each with sorted `reasons` (`path:<p>` or `signal:<id>@<p>`), never line content.
 
@@ -383,7 +383,7 @@ Spec deltas, SDD artifacts and repo re-renders are excluded from the budget.
 | Editing `feature.md`/`SESSION_STATUS.md` between start and verify burns the review | Med | Prose ordering rule; burn is correct behavior, cost is one re-run |
 | Hashing every tracked file per command is slow on large repos | Med | Acceptable for target repos; follow-up: reuse index stat via `update-index --refresh` on the temp index |
 | Default-branch detection picks the wrong base (no `origin`, unusual names) | Med | Order documented; `--base`; D14 with a hint when none found |
-| Unstaged submodule checkouts are invisible to worktree candidates | Low | Staged pointer used; any submodule touch is high anyway |
+| Unstaged submodule checkouts are invisible to worktree candidates | Low | Staged pointer used, so a staged or committed move is high; an unstaged move is not reviewed until it is staged |
 | `--restart` misuse via fake terminal | Low | Stated limit; prose forbids; history retained |
 | Windows (`\` paths, symlinks, PR #128) | Med | `-z`, `filepath.ToSlash`, temp hooks dir instead of `/dev/null`; CI is Linux only |
 | Over-matching globs make reviews costly | Med | Tight high rules; additive config cannot narrow; revisit with data in slice 6 |

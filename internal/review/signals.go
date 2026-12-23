@@ -40,19 +40,6 @@ func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hi
 	var hits []Hit
 	total, paths := 0, 0
 	for _, t := range touched {
-		if t.raw == "" {
-			continue
-		}
-		if paths++; paths > maxScanPaths {
-			return hits, []string{fmt.Sprintf("content scan: more than %d paths", maxScanPaths)}, nil
-		}
-		out, err := g.out("diff-tree", "-p", "-r", "-U0", "--no-renames", base, tree, "--", ":(literal)"+t.raw)
-		if err != nil {
-			return nil, nil, err
-		}
-		if total += len(out); total > maxScanBytes {
-			return hits, []string{fmt.Sprintf("content scan: diff larger than %d bytes", maxScanBytes)}, nil
-		}
 		seen := map[string]bool{}
 		hit := func(cat, id string) {
 			if !seen[id] {
@@ -60,23 +47,46 @@ func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hi
 				hits = append(hits, Hit{Category: cat, Signal: id, Path: t.Path})
 			}
 		}
-		for _, line := range strings.Split(out, "\n") {
-			if !strings.HasPrefix(line, "+") || strings.HasPrefix(line, "+++") {
-				continue
+		for _, raw := range t.raws {
+			if paths++; paths > maxScanPaths {
+				return hits, []string{fmt.Sprintf("content scan: more than %d paths", maxScanPaths)}, nil
 			}
-			for _, s := range signals {
-				if s.re.MatchString(line) {
-					hit(s.cat, s.id)
-				}
+			out, err := g.out("diff-tree", "-p", "-r", "-U0", "--no-renames", base, tree, "--", ":(literal)"+raw)
+			if err != nil {
+				return nil, nil, err
 			}
-			for cat, res := range cfg.Signals {
-				for _, re := range res {
-					if re.MatchString(line) {
-						hit(cat, addedID[cat])
-					}
+			if total += len(out); total > maxScanBytes {
+				return hits, []string{fmt.Sprintf("content scan: diff larger than %d bytes", maxScanBytes)}, nil
+			}
+			scanPatch(out, cfg, hit)
+		}
+	}
+	return hits, nil, nil
+}
+
+// scanPatch reports the signals on the added lines of one file's patch. The
+// "+++" header sits before the first hunk; after it every "+" line is content,
+// including one whose own text starts with "++".
+func scanPatch(patch string, cfg *Config, hit func(cat, id string)) {
+	inHunk := false
+	for _, line := range strings.Split(patch, "\n") {
+		if strings.HasPrefix(line, "@@") {
+			inHunk = true
+		}
+		if !inHunk || !strings.HasPrefix(line, "+") {
+			continue
+		}
+		for _, s := range signals {
+			if s.re.MatchString(line) {
+				hit(s.cat, s.id)
+			}
+		}
+		for cat, res := range cfg.Signals {
+			for _, re := range res {
+				if re.MatchString(line) {
+					hit(cat, addedID[cat])
 				}
 			}
 		}
 	}
-	return hits, nil, nil
 }

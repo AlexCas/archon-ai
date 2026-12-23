@@ -57,11 +57,11 @@ func Classify(touched []Touch, extra Extra, hits []Hit) []Category {
 	tests := compileGlobs(append(append([]string{}, testGlobs...), extra[catNoTest]...))
 	testTouched := false
 	for _, t := range touched {
-		testTouched = testTouched || matchAny(tests, t.Path)
+		testTouched = testTouched || (len(t.raws) > 0 && matchAny(tests, t.Path)) // a deleted test tests nothing
 	}
 	if !testTouched {
 		for _, t := range touched {
-			if t.raw != "" && sourceExts[path.Ext(t.Path)] {
+			if len(t.raws) > 0 && sourceExts[path.Ext(t.Path)] {
 				reasons[catNoTest] = append(reasons[catNoTest], "path:"+t.Path)
 			}
 		}

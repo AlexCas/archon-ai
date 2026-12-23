@@ -31,3 +31,15 @@ except the prose one, which is pinned by a template test:
 Also fixed: a tier raise on the same candidate was ignored, untyped errors exited 1 without a
 message, file names ending in CR were hashed under another name, and the signals that the
 design listed but the table lacked.
+
+## Judge round 2: FAIL, corrected
+
+The round 1 fixes held. Two older false passes in the content scan were found and fixed with a
+failing test first:
+
+1. Of two paths that differ only in case, one was never scanned.
+2. An added line starting with `++` was skipped as a diff header.
+
+Also fixed: findings JSON without a `findings` key, or with a repeated key, is rejected; a
+deleted test no longer counts as a regression test. Accepted limit: an unstaged submodule move
+is not seen until it is staged.

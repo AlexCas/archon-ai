@@ -9,7 +9,7 @@ import (
 func ts(paths ...string) []Touch {
 	var out []Touch
 	for _, p := range paths {
-		out = append(out, Touch{Path: normPath(p), raw: p})
+		out = append(out, Touch{Path: normPath(p), raws: []string{p}})
 	}
 	return out
 }
@@ -58,6 +58,10 @@ func TestClassifyTableOrderAndNoRegressionTest(t *testing.T) {
 	}
 	if cs := Classify(ts("x/main.go", "x/main_test.go"), nil, nil); len(cs) != 0 {
 		t.Errorf("a touched test path must clear No regression test: %v", cs)
+	}
+	gone := append(ts("x/main.go"), Touch{Path: "x/main_test.go"}) // the only test was deleted
+	if got := catNames(Classify(gone, nil, nil)); !reflect.DeepEqual(got, []string{"No regression test"}) {
+		t.Errorf("a deleted test counted as a regression test: %v", got)
 	}
 	del := []Touch{{Path: "x/main.go"}} // deleted: no raw
 	if cs := Classify(del, nil, nil); len(cs) != 0 {

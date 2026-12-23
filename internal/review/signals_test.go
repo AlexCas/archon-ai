@@ -1,6 +1,7 @@
 package review
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -66,6 +67,32 @@ func TestAssessExecImportInInnocuousFile(t *testing.T) {
 	}
 	if rep.Tier != High || !slices.Contains(catNames(rep.Categories), catSecurity) {
 		t.Fatalf("tier %s, categories %+v", rep.Tier, rep.Categories)
+	}
+}
+
+func TestAssessScansCaseVariantsAndPlusPlusLines(t *testing.T) {
+	cases := map[string]map[string]string{
+		"case variants":    {"Notes.txt": "hello\n", "notes.txt": "rm -rf /\n"},
+		"++ line":          {"n.txt": "++ rm -rf /\n"},
+		"++ in the middle": {"n.txt": "a\n++n; os.RemoveAll(p)\nb\n"},
+	}
+	for name, files := range cases {
+		r, _ := seeded(t)
+		r.Git("checkout", "-q", "-b", "feat")
+		for p, body := range files {
+			r.Write(p, body)
+		}
+		if ents, _ := filepath.Glob(filepath.Join(r.Dir, "[nN]*.txt")); len(ents) != len(files) {
+			t.Logf("%s: skipped on a case-insensitive filesystem", name)
+			continue
+		}
+		rep, err := Assess(r.Dir, "", Options{}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Tier != High {
+			t.Errorf("%s: tier %s", name, rep.Tier)
+		}
 	}
 }
 

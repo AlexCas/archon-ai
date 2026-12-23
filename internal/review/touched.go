@@ -8,12 +8,13 @@ import (
 )
 
 // Touch is one path the candidate touches. Path is slash-normalized and
-// lower-case, ready for matching; raw is the git path of a file that exists in
-// the candidate, kept for the content scan.
+// lower-case, ready for matching; raws are the git paths of the files that exist
+// in the candidate, kept for the content scan. Paths that differ only in case
+// share one Touch and keep every raw path.
 type Touch struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason,omitempty"`
-	raw    string
+	raws   []string
 }
 
 func normPath(p string) string { return strings.ToLower(strings.ReplaceAll(p, `\`, "/")) }
@@ -30,9 +31,7 @@ func touchedPaths(g *runner, base, tree, excl string) ([]Touch, []string, error)
 	seen := map[string]*Touch{}
 	add := func(t Touch) {
 		if old, ok := seen[t.Path]; ok {
-			if old.raw == "" {
-				old.raw = t.raw
-			}
+			old.raws = append(old.raws, t.raws...)
 			return
 		}
 		seen[t.Path] = &t
@@ -54,7 +53,7 @@ func touchedPaths(g *runner, base, tree, excl string) ([]Touch, []string, error)
 		for j, p := range toks[i : i+n] {
 			t := Touch{Path: normPath(p)}
 			if j == n-1 && st != 'D' {
-				t.raw = p
+				t.raws = []string{p}
 			}
 			add(t)
 		}

@@ -93,7 +93,10 @@ func ParseFindings(data []byte, lens string, inScope func(string) bool) ([]Findi
 		return nil, reject("JSON lens does not match --lens")
 	}
 	if in.Findings == nil {
-		in.Findings = []Finding{}
+		return nil, reject("findings key is missing or null")
+	}
+	if hasDuplicateKeys(json.NewDecoder(bytes.NewReader(data))) {
+		return nil, reject("findings JSON repeats a key")
 	}
 	for i, f := range in.Findings {
 		if err := validateFinding(f, inScope); err != nil {
@@ -101,6 +104,34 @@ func ParseFindings(data []byte, lens string, inScope func(string) bool) ([]Findi
 		}
 	}
 	return in.Findings, nil
+}
+
+// hasDuplicateKeys reports whether any object in the next JSON value repeats a
+// key. encoding/json keeps the last one and folds case (Unicode too), so a repeated key
+// could silently erase a finding. The input already decoded into the bounded
+// findings shape, so token errors and deep nesting cannot occur.
+func hasDuplicateKeys(dec *json.Decoder) bool {
+	open, _ := dec.Token()
+	d, ok := open.(json.Delim)
+	if !ok {
+		return false
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		if d == '{' {
+			tok, _ := dec.Token()
+			key, _ := tok.(string)
+			if key = strings.ToLower(strings.ToUpper(key)); seen[key] {
+				return true
+			}
+			seen[key] = true
+		}
+		if hasDuplicateKeys(dec) {
+			return true
+		}
+	}
+	_, _ = dec.Token() // the closing delimiter
+	return false
 }
 
 func validateFinding(f Finding, inScope func(string) bool) error {
