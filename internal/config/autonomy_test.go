@@ -1,0 +1,61 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestAutonomyEffectiveValues(t *testing.T) {
+	cases := []struct {
+		in                 Autonomy
+		delivery, approval string
+	}{
+		{Autonomy{}, "pr", "plan"},
+		{Autonomy{Delivery: "push", SDDApproval: "phase"}, "push", "phase"},
+		{Autonomy{Delivery: "commit", SDDApproval: "plan"}, "commit", "plan"},
+		// An unknown value never grants more than the most cautious mode.
+		{Autonomy{Delivery: "merge", SDDApproval: "never"}, "commit", "phase"},
+	}
+	for _, c := range cases {
+		if d, a := c.in.EffectiveDelivery(), c.in.EffectiveSDDApproval(); d != c.delivery || a != c.approval {
+			t.Errorf("%+v = %s, %s; want %s, %s", c.in, d, a, c.delivery, c.approval)
+		}
+	}
+}
+
+func TestAutonomyRoundTripAndAbsentStaysAbsent(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".archon", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	save := func(yml string) (string, Autonomy) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(yml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := &Config{HomeDir: dir}
+		if err := cfg.Load(os.DirFS(dir)); err != nil {
+			t.Fatal(err)
+		}
+		clone := cfg.Clone()
+		if err := clone.Save(); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b), clone.Autonomy
+	}
+	if out, _ := save("agent: claude\n"); strings.Contains(out, "autonomy") {
+		t.Errorf("an absent section was written:\n%s", out)
+	}
+	want := Autonomy{Delivery: "push", SDDApproval: "phase"}
+	out, got := save("agent: claude\nautonomy:\n  delivery: push\n  sdd_approval: phase\n")
+	if got != want || !strings.Contains(out, "delivery: push") || !strings.Contains(out, "sdd_approval: phase") {
+		t.Errorf("lost on update: %+v\n%s", got, out)
+	}
+}

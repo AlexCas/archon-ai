@@ -1070,3 +1070,38 @@ func TestConfigCmd_RoleKeys(t *testing.T) {
 		t.Error("config modified by rejected set")
 	}
 }
+
+func TestConfigCmd_Autonomy(t *testing.T) {
+	tmpDir := setupProjectWithConfig(t)
+	t.Chdir(tmpDir)
+	run := func(args ...string) (string, error) {
+		var out, errb bytes.Buffer
+		root := newRootCmd(&out, &errb)
+		root.SetArgs(append([]string{"config"}, args...))
+		err := root.Execute()
+		return strings.TrimSpace(out.String()), err
+	}
+	for key, want := range map[string]string{"autonomy.delivery": "pr", "autonomy.sdd_approval": "plan"} {
+		if got, err := run("get", key); err != nil || got != want {
+			t.Errorf("default %s = %q, %v; want %q", key, got, err, want)
+		}
+	}
+	for key, values := range map[string][]string{"autonomy.delivery": {"push", "commit", "pr"}, "autonomy.sdd_approval": {"phase", "plan"}} {
+		for _, v := range values {
+			if _, err := run("set", key, v); err != nil {
+				t.Fatalf("set %s %s: %v", key, v, err)
+			}
+			if got, _ := run("get", key); got != v {
+				t.Errorf("%s = %q, want %q", key, got, v)
+			}
+		}
+		for _, bad := range []string{"merge", "none", ""} {
+			if _, err := run("set", key, bad); err == nil || !strings.Contains(err.Error(), "supported: ") {
+				t.Errorf("set %s %q: %v", key, bad, err)
+			}
+		}
+		if got, _ := run("get", key); got != values[len(values)-1] {
+			t.Errorf("a rejected value changed %s to %q", key, got)
+		}
+	}
+}
