@@ -331,11 +331,12 @@ func symlinkedParent(root, p string) bool {
 }
 
 // hashFiles stores regular files with --no-filters. Names git would unquote or
-// split on a newline in --stdin-paths mode are hashed one at a time.
+// split on a newline (dropping a trailing CR) in --stdin-paths mode are hashed
+// one at a time.
 func hashFiles(g *runner, files []entry, entries map[string]entry) error {
 	var batch []entry
 	for _, f := range files {
-		if strings.ContainsRune(f.path, '\n') || strings.HasPrefix(f.path, `"`) {
+		if strings.ContainsAny(f.path, "\r\n") || strings.HasPrefix(f.path, `"`) {
 			sha, err := g.out("hash-object", "-w", "--no-filters", "--", f.path)
 			if err != nil {
 				return err

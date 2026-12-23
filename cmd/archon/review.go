@@ -36,7 +36,7 @@ func reviewErr(err error) error {
 	case errors.Is(err, review.ErrConflict):
 		return &exitError{Code: 8, Err: err}
 	}
-	return err
+	return &exitError{Code: 1, Err: err} // printed: an untyped error would exit silently
 }
 
 // requireChange rejects an empty or invalid change name. There is no fallback

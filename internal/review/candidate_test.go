@@ -251,6 +251,36 @@ func TestAssessabilityReasons(t *testing.T) {
 	}
 }
 
+func TestIgnoredSubmoduleChangeIsStillSeen(t *testing.T) {
+	r, c0 := seeded(t)
+	r.Write(".gitmodules", "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n")
+	r.Git("add", ".gitmodules")
+	r.Git("update-index", "--add", "--cacheinfo", "160000,"+c0+",sub")
+	r.Git("commit", "-q", "-m", "add sub")
+	c1 := strings.TrimSpace(r.Git("rev-parse", "HEAD"))
+	r.Git("checkout", "-q", "-b", "feat")
+	r.Git("update-index", "--cacheinfo", "160000,"+c1+",sub")
+	r.Git("commit", "-q", "-m", "bump sub")
+	rep, err := Assess(r.Dir, "", Options{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Tier != High || len(rep.Touched) != 1 || !strings.Contains(strings.Join(rep.FullyAssessable.Reasons, ";"), "submodule") {
+		t.Fatalf("tier %s, touched %+v, reasons %v", rep.Tier, rep.Touched, rep.FullyAssessable.Reasons)
+	}
+}
+
+func TestTrailingCarriageReturnNameIsHashedItself(t *testing.T) {
+	r, _ := seeded(t)
+	r.Write("foo", "plain")
+	r.Write("foo\r", "one")
+	before := frozenT(t, r.Dir, Options{}).Candidate.ID
+	r.Write("foo\r", "two")
+	if after := frozenT(t, r.Dir, Options{}).Candidate.ID; after == before {
+		t.Fatal("editing a name that ends in CR did not change the candidate")
+	}
+}
+
 func TestDiff(t *testing.T) {
 	r, _ := seeded(t)
 	r.Write("a.txt", "a\nmore\n")

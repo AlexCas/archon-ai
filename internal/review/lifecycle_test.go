@@ -58,6 +58,33 @@ func TestStartPassiveYieldsPass(t *testing.T) {
 	}
 }
 
+func TestStartRaisesTierOnSameCandidate(t *testing.T) {
+	r := featureRepo(t)
+	mustStart(t, r, StartOptions{})
+	rec := mustStart(t, r, StartOptions{Tier: "high"})
+	if rec.Tier != "high" || len(rec.Lenses) != 4 || historyCount(r) != 1 || verdictOf(t, r) != VIncomplete {
+		t.Fatalf("raise ignored: %+v", rec)
+	}
+	if rec = mustStart(t, r, StartOptions{Tier: "medium"}); rec.Tier != "high" {
+		t.Fatalf("a lower request changed the tier: %+v", rec)
+	}
+}
+
+func TestStartRaiseNeverDropsFindingsOrTheBound(t *testing.T) {
+	r := featureRepo(t)
+	failedCycle(t, r, "medium")
+	if _, err := Start(r.Dir, "c1", StartOptions{Tier: "high"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("raise over a failing cycle: %v", err)
+	}
+	r.Write("doc/n.md", "fixed\n")
+	if _, err := Correct(r.Dir, "c1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if rec := mustStart(t, r, StartOptions{Tier: "high"}); rec.Tier != "high" || rec.Corrections != 1 {
+		t.Fatalf("the raise reset the correction bound: %+v", rec)
+	}
+}
+
 func TestStartNewCandidateRules(t *testing.T) {
 	r := featureRepo(t)
 	mustStart(t, r, StartOptions{Tier: "medium"})

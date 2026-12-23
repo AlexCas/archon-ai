@@ -329,6 +329,11 @@ func TestFeatureRouteContract(t *testing.T) {
 			"`archon review record --change {name} --lens {id} --findings -`",
 			"never write findings inside the project",
 		}},
+		{"ReviewHighRiskAtAnyTier", []string{
+			"Passive tier needs no review unless you classified the work as high-risk",
+			"add `--tier high` when the work is high-risk, whatever tier assess reported",
+			"Medium tier, high tier and high-risk work also need a passing `archon review verify`",
+		}},
 		{"ReviewVerdictOnlyFromGo", []string{
 			"Read the verdict only from `archon review verify --change {name}`",
 			"a worker's prose, a `judgment-day` result or your own judgment is never a verdict",

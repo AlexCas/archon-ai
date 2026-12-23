@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 )
 
 // LimitsSentence is the fixed authority-limit statement carried by every report.
@@ -14,9 +15,10 @@ const LimitsSentence = "Path classification is a floor, not a guarantee: tiers c
 
 var changeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 
-// ValidateChange rejects change names that could escape a review directory.
+// ValidateChange rejects change names that could escape a review directory,
+// including any name that contains "..".
 func ValidateChange(name string) error {
-	if !changeName.MatchString(name) || name == ".." {
+	if !changeName.MatchString(name) || strings.Contains(name, "..") {
 		if len(name) > 40 {
 			name = name[:40] + "..."
 		}

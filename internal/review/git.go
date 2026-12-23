@@ -78,7 +78,9 @@ func (r *runner) argv(args []string) []string {
 		"-c", "submodule.recurse=false", "-c", "protocol.allow=never", args[0]}
 	switch args[0] {
 	case "diff", "diff-tree", "diff-index", "diff-files":
-		a = append(a, "--no-ext-diff", "--no-textconv", "--no-color")
+		// Without --ignore-submodules=none, "ignore = all" in the candidate's own
+		// .gitmodules hides a submodule change.
+		a = append(a, "--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=none")
 	}
 	return append(a, args[1:]...)
 }

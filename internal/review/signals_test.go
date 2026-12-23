@@ -1,6 +1,7 @@
 package review
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +35,37 @@ func TestSignalTable(t *testing.T) {
 	}
 	if len(signals) != len(cases) {
 		t.Errorf("signal table has %d entries, want %d", len(signals), len(cases))
+	}
+}
+
+func TestSignalAlternatives(t *testing.T) {
+	cases := map[string]string{
+		`	"os/exec"`:                 "sec.exec",
+		"cfg := &tls.Config{}":       "sec.tls",
+		"os.Rename(a, b)":            "data.fs-remove",
+		"threading.Thread(target=f)": "conc.sync",
+		"asyncio.run(main())":        "conc.sync",
+		"await Promise.all(jobs)":    "conc.sync",
+	}
+	for line, id := range cases {
+		if !slices.ContainsFunc(signals, func(s signal) bool { return s.id == id && s.re.MatchString("+"+line) }) {
+			t.Errorf("%s did not match %q", id, line)
+		}
+	}
+}
+
+func TestAssessExecImportInInnocuousFile(t *testing.T) {
+	r, _ := seeded(t)
+	r.Git("checkout", "-q", "-b", "feat")
+	r.Write("internal/util/helpers.go", "package util\n\nimport \"os/exec\"\n\nvar find = exec.LookPath\n")
+	r.Write("internal/util/helpers_test.go", "package util\n")
+	r.Commit("helpers")
+	rep, err := Assess(r.Dir, "", Options{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Tier != High || !slices.Contains(catNames(rep.Categories), catSecurity) {
+		t.Fatalf("tier %s, categories %+v", rep.Tier, rep.Categories)
 	}
 }
 

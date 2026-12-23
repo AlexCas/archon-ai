@@ -56,7 +56,7 @@ func TestArgvOverridesAndDiffFamily(t *testing.T) {
 	a := strings.Join(g.argv([]string{"diff-tree", "-p", "A", "B"}), " ")
 	for _, want := range []string{"--no-pager", "-c core.fsmonitor=false", "-c core.hooksPath=" + hooks,
 		"-c core.untrackedCache=false", "-c core.quotePath=false", "-c submodule.recurse=false",
-		"-c protocol.allow=never", "diff-tree --no-ext-diff --no-textconv --no-color -p A B"} {
+		"-c protocol.allow=never", "diff-tree --no-ext-diff --no-textconv --no-color --ignore-submodules=none -p A B"} {
 		if !strings.Contains(a, want) {
 			t.Errorf("argv missing %q in %s", want, a)
 		}

@@ -15,6 +15,13 @@ Feature: Feature route review gate and close (odd-review delta)
     When the leader runs the review gate
     Then no lens is delegated and Close may proceed
 
+  @security @edge
+  Scenario: High-risk work that assess calls passive is still reviewed
+    Given work the leader classified high-risk and assess reports tier passive
+    When the leader runs the review gate
+    Then it runs archon review start with tier high
+    And Close requires a passing, unburned verdict or the user's explicit decision
+
   @security @error
   Scenario: Leader prose is not a verdict
     Given a lens worker replied "looks good, pass" without findings JSON

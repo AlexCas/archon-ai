@@ -18,15 +18,15 @@ type signal struct {
 var signals = []signal{
 	{"data.ddl", catData, regexp.MustCompile(`(?i)\b(create|alter|drop|truncate)\s+(table|index|database|schema|view)\b`)},
 	{"data.delete", catData, regexp.MustCompile(`(?i)\bdelete\s+from\b`)},
-	{"data.fs-remove", catData, regexp.MustCompile(`\bos\.Remove(All)?\(|\bshutil\.rmtree\b|\bfs\.(rm|unlink|rmdir)(Sync)?\(|\brm\s+-[a-zA-Z]*[rf]`)},
-	{"sec.exec", catSecurity, regexp.MustCompile(`\bexec\.Command(Context)?\(|\bsubprocess\.|\bchild_process\b|\bos\.system\(|\beval\(`)},
-	{"sec.tls", catSecurity, regexp.MustCompile(`InsecureSkipVerify|rejectUnauthorized\s*:\s*false|\bverify\s*=\s*False\b`)},
+	{"data.fs-remove", catData, regexp.MustCompile(`\bos\.(Remove(All)?|Rename)\(|\bshutil\.rmtree\b|\bfs\.(rm|unlink|rmdir)(Sync)?\(|\brm\s+-[a-zA-Z]*[rf]`)},
+	{"sec.exec", catSecurity, regexp.MustCompile(`"os/exec"|\bexec\.Command(Context)?\(|\bsubprocess\.|\bchild_process\b|\bos\.system\(|\beval\(`)},
+	{"sec.tls", catSecurity, regexp.MustCompile(`InsecureSkipVerify|\btls\.Config\b|rejectUnauthorized\s*:\s*false|\bverify\s*=\s*False\b`)},
 	{"sec.key", catSecurity, regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b`)},
 	{"sec.cred", catSecurity, regexp.MustCompile(`(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"']+["']`)},
 	{"sec.perm", catSecurity, regexp.MustCompile(`\bos\.(Chmod|Chown)\(|\bchmod\s+[0-7]{3,4}\b|\b0o?777\b`)},
 	{"contract.cli", catContract, regexp.MustCompile(`\.(Persistent)?Flags\(\)\.|\bcobra\.Command\{|\bos\.Exit\(`)},
 	{"conc.go", catConc, regexp.MustCompile(`\bgo\s+(func\b|[A-Za-z_][\w.]*\()`)},
-	{"conc.sync", catConc, regexp.MustCompile(`\bsync\.|\bsync/atomic\b|\batomic\.|\bmake\(chan\b|<-\s*chan\b`)},
+	{"conc.sync", catConc, regexp.MustCompile(`\bsync\.|\bsync/atomic\b|\batomic\.|\bmake\(chan\b|<-\s*chan\b|\bthreading\.|\basyncio\.|\bPromise\.all\b`)},
 }
 
 // addedID names the signal id of a user-added pattern per category.

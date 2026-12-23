@@ -12,9 +12,9 @@ work, including high-risk work behind a high-tier review," in the Purpose paragr
 ### Requirement: Feature Route Review Gate
 
 After the last task and before Close, the leader MUST run `archon review assess --change
-{name}`. Passive tier needs no lenses. For medium or high it MUST run `archon review start`
-(requesting tier high when the work was classified high-risk and assess reported less),
-delegate each planned lens to `archon-verifier` (reason "Independent verifier"), record each
+{name}`. Passive tier needs no lenses unless the work was classified high-risk. For medium, high or
+high-risk work it MUST run `archon review start` (always requesting tier high for high-risk
+work, whatever tier assess reported), delegate each planned lens to `archon-verifier` (reason "Independent verifier"), record each
 lens's findings with `archon review record`, and read the verdict from `archon review
 verify`. On `fail` it MAY fix and run `archon review correct` once; on `escalated` it MUST
 report `Needs your decision`. When `assess` reports `candidate: none` (D14), the leader MUST
@@ -41,6 +41,17 @@ Scenario: Passive tier closes without lenses
   Given all tasks done and assess reports tier passive
   When the leader runs the review gate
   Then no lens is delegated and Close may proceed
+```
+
+#### Scenario: High-risk work that assess calls passive is still reviewed
+
+```gherkin
+@security @edge
+Scenario: High-risk work that assess calls passive is still reviewed
+  Given work the leader classified high-risk and assess reports tier passive
+  When the leader runs the review gate
+  Then it runs archon review start with tier high
+  And Close requires a passing, unburned verdict or the user's explicit decision
 ```
 
 #### Scenario: Leader prose is not a verdict
@@ -80,7 +91,8 @@ Scenario: judge.enabled false does not skip the gate
 ### Requirement: Feature Route Close
 
 Main-spec updates touched by the behavior MUST be explicit `feature.md` tasks completed
-before close. For tier medium or high, Close MUST require a passing, unburned verdict from
+before close. For tier medium or high, and for high-risk work at any assessed tier, Close
+MUST require a passing, unburned verdict from
 `archon review verify`, or, when no candidate can be frozen (D14) or the review is
 escalated, the user's explicit decision after the review shown to them; authority MUST NOT
 be granted automatically. The leader MUST capture the output of `archon review summary

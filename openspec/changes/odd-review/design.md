@@ -202,7 +202,7 @@ start ─▶ cycle1 ─┬─ pass ───────────────
 escalated ── start --restart (interactive terminal + typed change name) ─▶ new record
 ```
 - `correct` checks `cycle_outcome == fail` and `Corrections == 0`, not the live verdict: the fix itself changes the candidate, so the live verdict would read `burned`. It then re-freezes (exit 4 if `none`) and sets `tier = max(record, computed, requested)` and `lenses = Plan(tier)`. It moves the old cycle to `history/` and clears the findings, so the full lens set must run again.
-- `start` on the same candidate returns the existing record (exit 0, never wipes findings).
+- `start` on the same candidate returns the existing record (exit 0, never wipes findings). If the requested or computed tier rose, it plans the lenses again and keeps the correction count; with findings already recorded in an unfinished or failing cycle it exits 8 instead (7 when the correction is used).
 - `start` on a new candidate is allowed only when the active cycle has no blocking finding and either `Corrections == 0` or `cycle_outcome == pass`. Otherwise it exits 7, telling the caller to run `correct` or have the user run `--restart`. This stops `start` from resetting the correction bound.
 - `--restart` requires `term.IsTerminal` on stdin and stdout and the change name typed at the prompt. Agent Bash tools have no terminal, so it refuses (exit 7) and prints the command the user can run. It archives the old record to `history/` and never deletes it.
 - **Honest limit**: an agent can fake a terminal (for example `script -qc`) or delete the files. This defends against accidental and silent resets only, and the leader prose forbids running it.
@@ -252,7 +252,7 @@ Focus lines: `M1` Focused (correctness, plus the categories assess reported); `R
 **Implementation deviations (4c, recorded after apply):**
 
 - `summary` runs before the spec merge and the folder move, not after the move: both edits change the candidate, so a later summary would report every passing review as `burned`.
-- The Review bullet asks for `--tier high` when the leader classified the work as high-risk and assess reported less, so D3 holds even when the classifier sees nothing.
+- The Review bullet asks for a review with `--tier high` whenever the leader classified the work as high-risk, even at tier passive, so D3 holds even when the classifier sees nothing.
 - `prompt` takes its candidate and categories from the same recomputation as `status`.
 
 **Archived summary** (`review-summary.md`, counts only):

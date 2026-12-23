@@ -19,7 +19,9 @@ var (
 type StartOptions struct{ Base, Tier string }
 
 // Start freezes the candidate and binds a new record to it. The same candidate
-// returns the existing record untouched. Without a frozen candidate nothing is
+// returns the existing record untouched, unless the tier rose: then the lenses
+// are planned again, and recorded findings of an unfinished or failing cycle are
+// a conflict because re-planning would drop them. Without a frozen candidate nothing is
 // written, so no authority can exist without one.
 func Start(dir, change string, o StartOptions) (*Record, error) { return start(dir, change, o, false) }
 
@@ -52,25 +54,34 @@ func start(dir, change string, o StartOptions, restart bool) (*Record, error) {
 	if err != nil && !errors.Is(err, ErrNoRecord) {
 		return nil, err
 	}
-	c := f.Candidate
-	if old != nil && !restart {
-		if old.Candidate == *c || (old.Candidate.ID == c.ID && old.Candidate.Base == c.Base && old.Candidate.Tree == c.Tree) {
-			return old, nil
-		}
-		// A new candidate may not reset the correction bound or bury a failure.
-		if out := cycleOutcome(old); out == VFail || (old.Corrections != 0 && out != VPass) {
-			return nil, fmt.Errorf("%w: run correct, or have the user run --restart", ErrNeedsDecision)
-		}
-	}
 	rep, err := assessIn(f, change, o.Tier, cfg)
 	if err != nil {
 		return nil, err
 	}
-	ref := o.Base
+	c, ref, corrections := f.Candidate, o.Base, 0
+	if old != nil && !restart {
+		out := cycleOutcome(old)
+		if old.Candidate == *c || (old.Candidate.ID == c.ID && old.Candidate.Base == c.Base && old.Candidate.Tree == c.Tree) {
+			if rep.Tier.rank() <= Tier(old.Tier).rank() {
+				return old, nil
+			}
+			if out == VFail && old.Corrections != 0 {
+				return nil, fmt.Errorf("%w: the one correction is used; the user may run start --restart", ErrNeedsDecision)
+			}
+			if out != VPass && len(old.Findings) != 0 {
+				return nil, fmt.Errorf("%w: findings are already recorded at tier %s; finish the cycle before raising the tier", ErrConflict, old.Tier)
+			}
+			ref, corrections = old.BaseRef, old.Corrections
+		} else if out == VFail || (old.Corrections != 0 && out != VPass) {
+			// A new candidate may not reset the correction bound or bury a failure.
+			return nil, fmt.Errorf("%w: run correct, or have the user run --restart", ErrNeedsDecision)
+		}
+	}
 	if ref == "" {
 		ref = "default"
 	}
-	rec := &Record{Change: change, BaseRef: ref, Candidate: *c, Tier: string(rep.Tier), Lenses: rep.Lenses, Findings: map[string][]Finding{}}
+	rec := &Record{Change: change, BaseRef: ref, Candidate: *c, Tier: string(rep.Tier), Lenses: rep.Lenses,
+		Corrections: corrections, Findings: map[string][]Finding{}}
 	if old != nil {
 		if _, err := ArchiveRecord(dir, change); err != nil {
 			return nil, err

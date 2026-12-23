@@ -83,7 +83,7 @@ func TestAssessTierRaiseOnlyAndPassive(t *testing.T) {
 }
 
 func TestValidateChange(t *testing.T) {
-	for _, bad := range []string{"../../etc", "a/b", `a\b`, "..", ".hidden", "", "a b", "-x"} {
+	for _, bad := range []string{"../../etc", "a/b", `a\b`, "..", ".hidden", "", "a b", "-x", "a..b", "a.."} {
 		if ValidateChange(bad) == nil {
 			t.Errorf("%q accepted", bad)
 		}

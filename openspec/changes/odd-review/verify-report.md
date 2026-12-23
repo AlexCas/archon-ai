@@ -17,3 +17,17 @@ Smoke step 3: prompt bytes are stable and hold no candidate content. The handoff
 Delivery deviation: 4c-1 and 4c-2 landed as commits on one branch from the tracker, with
 `master` merged in, and go to `master` in a single PR. The phases ran inline because the
 session had no `archon-<phase>` agents installed.
+
+## Judge round 1: FAIL, corrected
+
+An independent judge found four blocking defects. Each was fixed with a failing test first,
+except the prose one, which is pinned by a template test:
+
+1. `ignore = all` in `.gitmodules` hid a submodule change and gave a false `pass`.
+2. High-risk work that assess called passive could close without a review.
+3. An added `"os/exec"` import was not a Security signal.
+4. Change names containing `..` were accepted.
+
+Also fixed: a tier raise on the same candidate was ignored, untyped errors exited 1 without a
+message, file names ending in CR were hashed under another name, and the signals that the
+design listed but the table lacked.
