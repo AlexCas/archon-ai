@@ -49,6 +49,7 @@ Feature: ODD routing front door
     Given authorized work classified small
     When the leader routes it
     Then it is done inline without SDD phases or state.yaml
+    And its commit body says what changed, why, what was tested and what was not
 
   @happy
   Scenario: Delegation states its reason

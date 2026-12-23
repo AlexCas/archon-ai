@@ -6,7 +6,7 @@ Feature: ODD feature route
   Scenario: Feature document has the fixed sections
     Given authorized large work routed to the feature route
     When the leader creates the feature document
-    Then openspec/changes/{name}/feature.md has header, Spec, Scope, Tasks, Next step, Log in order
+    Then openspec/changes/{name}/feature.md has header, Spec, Scope, Tasks, Result, Next step, Log in order
     And Log entry L1 is the original request verbatim
 
   @edge
@@ -171,8 +171,14 @@ Feature: ODD feature route
     Given every task in feature.md is done and the review verdict is pass
     When the leader closes the change
     Then the last commit moves the folder to openspec/changes/archive/YYYY-MM-DD-{name}/
-    And the archived folder contains the review summary
+    And the archived folder contains the review summary and the report
     And archon map --check exits zero
+
+  @error
+  Scenario: Close lists everything that is missing
+    Given a feature.md with a pending task and a Result without "Not tested"
+    When the leader runs archon close
+    Then it exits non-zero, names both reasons and writes nothing
 
   @security @error
   Scenario: No close with pending tasks

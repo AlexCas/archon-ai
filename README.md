@@ -75,6 +75,7 @@ go install github.com/archon-ai/archon/cmd/archon@latest
 | `archon init` | Scaffold SDD skills, orchestrator instructions, and config in the current project |
 | `archon update` | Refresh installed skills and generated project files, keeping your config and edits |
 | `archon review` | Review a change: risk tier from the diff, one or four review lenses, and a verdict computed in code |
+| `archon close` | Check that a change is finished, write its report and archive it |
 | `archon status` | Show current harness status (agent, version, skills) |
 | `archon tui` | Interactive terminal UI for configuration |
 | `archon config` | Get/set/list config values (`archon config set`, `get`, `list`) |
@@ -173,6 +174,22 @@ A failed review allows one `correct`. After a second failure only you can contin
 `.archon/config.yaml` can add risk patterns, never remove them. Records are local files in
 `.archon/reviews/`: they catch accidental, hallucinated and replayed passes, not a
 determined agent working in the session.
+
+### `close` — Finish and Archive a Change
+
+`archon close` ends a change that has a `feature.md`. It refuses to close, and lists every reason
+at once, when a task is unfinished, a requirement has no task, a recorded commit is not on the
+branch, the Result is incomplete, or a required review has not passed.
+
+```bash
+archon close --change login-fix --check    # What is still missing? Writes nothing
+archon close --change login-fix            # Write report.md, archive the folder and stage it
+```
+
+`report.md` says what changed, why, what was tested and what was not, with the review outcome,
+the commits and the files. It is also the body of the pull request. The command never commits.
+When a review failed twice or cannot run, only your decision closes the change, and `--decision`
+records it in your words. SDD changes, which have a `state.yaml`, keep using `sdd-archive`.
 
 ### `tui` — Interactive Configuration (recommended)
 
