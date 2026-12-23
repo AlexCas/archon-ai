@@ -79,6 +79,7 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 		newSkillRegistryCmd(stdout, stderr),
 		newWorkflowCmd(stdout, stderr),
 		newReviewCmd(stdout, stderr),
+		newCloseCmd(stdout, stderr),
 	)
 
 	return root
