@@ -195,6 +195,12 @@ func Resolve(srcPath, link string) (target string, ok bool) {
 // edited; wikilinks, absolute URLs, and link-like syntax used as a
 // documentation example inside code regions are left byte-identical.
 func Rewrite(md, oldDir, newDir string) string {
+	return rewriteIf(md, oldDir, newDir, func(string, string) bool { return true })
+}
+
+// rewriteIf is Rewrite limited to the links that accept approves, given the
+// current and the recomputed target.
+func rewriteIf(md, oldDir, newDir string, accept func(target, newTarget string) bool) string {
 	masked := maskCodeRegions(md)
 
 	var b strings.Builder
@@ -234,6 +240,10 @@ func Rewrite(md, oldDir, newDir string) string {
 
 		abs := path.Clean(path.Join(oldDir, clean))
 		newTarget := relPath(newDir, abs) + frag
+		if !accept(target, newTarget) {
+			b.WriteString(md[start:end])
+			continue
+		}
 		b.WriteString("[" + text + "](" + newTarget + ")")
 	}
 	b.WriteString(md[last:])

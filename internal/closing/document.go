@@ -12,18 +12,22 @@ var (
 	sections   = []string{"Spec", "Scope", "Tasks", "Result", "Next step", "Log"}
 	resultKeys = []string{"Changed", "Why", "Tested", "Not tested"}
 
-	specLine = regexp.MustCompile(`^- \**(S\d+)\b`)
-	riskLine = regexp.MustCompile(`^- Risk: (low|medium|high)\b`)
-	taskLike = regexp.MustCompile(`^\s*[-*] (?:\[.\] )?\**(T\d+)\b`)
+	// Anything that looks like a requirement or a task counts, so an unusual list
+	// style cannot hide one; a task must then match taskLine exactly.
+	itemMark = `^\s*(?:[-*+]|\d+[.)]|#+)\s+(?:\[.\]\s*)?(?i:task |requirement )?[*_` + "`" + `]*`
+	specLike = regexp.MustCompile(itemMark + `(S\d+)\b`)
+	taskLike = regexp.MustCompile(itemMark + `(T\d+)\b`)
+	riskLine = regexp.MustCompile(`^- Risk: (low|medium|high)(?:\.|$)`)
 	taskLine = regexp.MustCompile(`^- (T\d+) \(([^)]+)\) (?:inline|delegated[^,]*), ([a-z ]+)(?:\.|$)`)
 	specRef  = regexp.MustCompile(`^S(\d+)(?:-S?(\d+))?$`)
-	commits  = regexp.MustCompile("\\bCommits? ((?:`?[0-9a-f]{7,40}\\b`?(?:, and |, | and )?)+)")
-	sha      = regexp.MustCompile(`[0-9a-f]{7,40}`)
+	shaList  = regexp.MustCompile("\\bCommits? ((?:`?[0-9a-f]{7,40}\\b`?(?:, and |, | and )?)+)")
+	shaValue = regexp.MustCompile(`[0-9a-f]{7,40}`)
 )
 
 // document is a parsed feature.md, in LF form.
 type document struct {
 	lines    []string
+	fenced   []bool // lines of code blocks, fences included
 	crlf     bool
 	start    map[string]int // index of the first line under each heading
 	end      map[string]int
@@ -41,8 +45,8 @@ func parseDocument(text string) (*document, []string) {
 	problems := d.findSections()
 	has := func(name string) bool { _, ok := d.start[name]; return ok }
 	specs := map[string]bool{} // id -> covered by a task
-	for _, l := range d.section("Spec") {
-		if m := specLine.FindStringSubmatch(l); m != nil {
+	for _, l := range d.prose("Spec") {
+		if m := specLike.FindStringSubmatch(l); m != nil {
 			specs[m[1]] = false
 		}
 	}
@@ -63,10 +67,20 @@ func parseDocument(text string) (*document, []string) {
 
 func (d *document) section(name string) []string { return d.lines[d.start[name]:d.end[name]] }
 
+// prose is the section without its code blocks, whose lines are samples.
+func (d *document) prose(name string) (out []string) {
+	for i := d.start[name]; i < d.end[name]; i++ {
+		if !d.fenced[i] {
+			out = append(out, d.lines[i])
+		}
+	}
+	return out
+}
+
 func (d *document) findSections() (problems []string) {
 	fence, open := "", ""
 	for i, l := range d.lines {
-		t := strings.TrimSpace(l)
+		t, inside := strings.TrimSpace(l), fence != ""
 		for _, f := range []string{"```", "~~~"} {
 			if strings.HasPrefix(t, f) && (fence == "" || fence == f) {
 				if fence == "" {
@@ -77,8 +91,9 @@ func (d *document) findSections() (problems []string) {
 				break
 			}
 		}
+		d.fenced = append(d.fenced, inside || fence != "")
 		name, ok := strings.CutPrefix(l, "## ")
-		if !ok || fence != "" {
+		if !ok || d.fenced[i] {
 			continue
 		}
 		if open != "" {
@@ -102,7 +117,7 @@ func (d *document) findSections() (problems []string) {
 }
 
 func (d *document) checkRisk() []string {
-	for _, l := range d.section("Scope") {
+	for _, l := range d.prose("Scope") {
 		if m := riskLine.FindStringSubmatch(l); m != nil {
 			d.highRisk = m[1] == "high"
 			return nil
@@ -113,7 +128,7 @@ func (d *document) checkRisk() []string {
 
 func (d *document) checkTasks(specs map[string]bool) (problems []string) {
 	seen := map[string]bool{}
-	for _, l := range d.section("Tasks") {
+	for _, l := range d.prose("Tasks") {
 		like := taskLike.FindStringSubmatch(l)
 		if like == nil {
 			continue
@@ -144,8 +159,8 @@ func (d *document) checkTasks(specs map[string]bool) (problems []string) {
 			continue
 		}
 		shas := []string{}
-		for _, c := range commits.FindAllStringSubmatch(l, -1) {
-			shas = append(shas, sha.FindAllString(c[1], -1)...)
+		for _, c := range shaList.FindAllStringSubmatch(l, -1) {
+			shas = append(shas, shaValue.FindAllString(c[1], -1)...)
 		}
 		if len(shas) == 0 {
 			problems = append(problems, id+" records no commit; end its line with `Commit <sha>.`")
@@ -195,7 +210,7 @@ func expandRefs(list string) (out []string, err error) {
 
 func (d *document) checkResult() (problems []string) {
 	for _, k := range resultKeys {
-		ok := slices.ContainsFunc(d.section("Result"), func(l string) bool {
+		ok := slices.ContainsFunc(d.prose("Result"), func(l string) bool {
 			v, found := strings.CutPrefix(l, "- "+k+":")
 			v = strings.TrimSpace(v)
 			return found && v != "" && !strings.HasPrefix(v, "<") && !strings.EqualFold(strings.Trim(v, "."), "todo")

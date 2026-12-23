@@ -17,14 +17,15 @@ func (c *closer) report() (string, error) {
 	if c.o.Decision != "" {
 		fmt.Fprintf(&b, "- The user decided to close it anyway: %q\n", c.o.Decision)
 	}
-	if c.base == "" {
+	if c.review.base == "" {
+		b.WriteString("\nThe base of the branch is unknown, so commits and files are not listed.\n")
 		return b.String(), nil
 	}
-	log, err := c.git.lines("log", "--reverse", "--no-merges", "--format=%h %s", c.base+"..HEAD")
+	log, err := c.git.lines("log", "--reverse", "--no-merges", "--format=%h %s", c.review.base+"..HEAD")
 	if err != nil {
 		return "", err
 	}
-	files, err := c.git.lines("diff", "--name-status", "-M", "--no-ext-diff", c.base, "HEAD", "--", ".", ":(exclude)"+c.old)
+	files, err := c.git.lines("diff", "--name-status", "-M", "--no-ext-diff", c.review.base, "HEAD", "--", ".", ":(exclude)"+c.old, ":(exclude)"+sessionFile)
 	if err != nil {
 		return "", err
 	}

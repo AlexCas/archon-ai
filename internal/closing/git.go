@@ -87,11 +87,6 @@ func (g gitRunner) uncommitted(except ...string) ([]string, error) {
 	return entries, err
 }
 
-func (g gitRunner) inHead(rel string) bool {
-	out, err := g.run("ls-tree", "HEAD", "--", rel)
-	return err == nil && out != ""
-}
-
 // stage adds the given paths, deletions included. git rejects a path it does
 // not know, so a path that neither exists nor is tracked is left out.
 func (g gitRunner) stage(paths ...string) error {

@@ -180,6 +180,12 @@ Feature: ODD feature route
     When the leader runs archon close
     Then it exits non-zero, names both reasons and writes nothing
 
+  @error
+  Scenario: A failed close changes nothing
+    Given a change that is ready to close and an index.lock left by another git process
+    When the leader runs archon close
+    Then it exits non-zero and the change folder, SESSION_STATUS.md and openspec/map.md are as before
+
   @security @error
   Scenario: No close with pending tasks
     Given the main-spec update task T4 is still pending

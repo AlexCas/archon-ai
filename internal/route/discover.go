@@ -55,7 +55,13 @@ func readActiveChangeFromSessionStatus(fsys fs.FS) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	scanner := bufio.NewScanner(strings.NewReader(string(data)))
+	return ParseActiveChange(string(data))
+}
+
+// ParseActiveChange returns the change named by the "Active change:" field of a
+// SESSION_STATUS.md text.
+func ParseActiveChange(text string) (string, bool) {
+	scanner := bufio.NewScanner(strings.NewReader(text))
 	for scanner.Scan() {
 		if m := activeChangeRe.FindStringSubmatch(scanner.Text()); m != nil {
 			if name := strings.TrimSpace(m[1]); name != "" {

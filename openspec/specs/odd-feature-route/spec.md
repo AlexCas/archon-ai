@@ -302,8 +302,8 @@ reject `--decision` in any other case. Then it MUST write `review-summary.md` (c
 [[odd-review]] "Archived Review Summary"; the SDD-route equivalent is [[sdd-archive]] "Archived Review
 Summary Step") and `report.md` (Result, review outcome, commits, files), move `openspec/changes/{name}/`
 to `openspec/changes/archive/YYYY-MM-DD-{name}/` together with a matching `SESSION_STATUS.md`,
-regenerate `openspec/map.md`, and stage only those paths. It MUST NOT commit. A failure before the
-move MUST restore the folder; after it, running the command again MUST finish the close.
+regenerate `openspec/map.md`, and stage only those paths. It MUST NOT commit. Any failure MUST leave the
+project as it was. A `SESSION_STATUS.md` of another change MUST be neither moved nor staged.
 `sdd-archive` MUST NOT be used for the feature route.
 
 #### Scenario: Close moves the folder in the last commit
@@ -326,6 +326,16 @@ Scenario: Close lists everything that is missing
   Given a feature.md with a pending task and a Result without "Not tested"
   When the leader runs archon close
   Then it exits non-zero, names both reasons and writes nothing
+```
+
+#### Scenario: A failed close changes nothing
+
+```gherkin
+@error
+Scenario: A failed close changes nothing
+  Given a change that is ready to close and an index.lock left by another git process
+  When the leader runs archon close
+  Then it exits non-zero and the change folder, SESSION_STATUS.md and openspec/map.md are as before
 ```
 
 #### Scenario: No close with pending tasks

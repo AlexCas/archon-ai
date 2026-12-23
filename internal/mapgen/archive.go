@@ -9,9 +9,9 @@ import (
 	"strings"
 )
 
-// RewriteMove rewrites every relative Markdown link in the .md files now
-// living at {root}/openspec/{newRel} (post-move) so each still resolves to
-// the same absolute target as when the folder lived at
+// RewriteMove rewrites each relative Markdown link in the .md files now
+// living at {root}/openspec/{newRel} (post-move) that the move broke, so it
+// resolves to the same absolute target as when the folder lived at
 // {root}/openspec/{oldRel}. oldRel/newRel are slash-separated paths relative
 // to openspec/, e.g. "changes/x" and "changes/archive/2026-01-01-x".
 // Wikilinks and .feature files are never touched. Writes are atomic.
@@ -41,15 +41,14 @@ func RewriteMove(root, oldRel, newRel string) error {
 		}
 		content := string(data)
 
-		// Idempotency guard: if every relative link already resolves from
-		// this file's current location, the shift was already applied (or
-		// never needed) — leave the file untouched so repeated Backfill
-		// runs produce zero diff.
-		if !hasDanglingRelLink(p, content) {
-			return nil
-		}
-
-		rewritten := Rewrite(content, fileOldDir, fileNewDir)
+		// Only a link that is broken here and that the shift repairs is
+		// rewritten. Links inside the moved folder still resolve, dead links stay
+		// as they were authored, and repeated Backfill runs produce zero diff.
+		rewritten := rewriteIf(content, fileOldDir, fileNewDir, func(target, newTarget string) bool {
+			_, ok := Resolve(p, target)
+			_, repaired := Resolve(p, newTarget)
+			return !ok && repaired
+		})
 		if rewritten == content {
 			return nil
 		}
@@ -63,15 +62,4 @@ func RewriteMove(root, oldRel, newRel string) error {
 		}
 		return nil
 	})
-}
-
-// hasDanglingRelLink reports whether any relative Markdown link in content
-// fails to resolve from srcPath's current location.
-func hasDanglingRelLink(srcPath, content string) bool {
-	for _, l := range FindRelLinks(content) {
-		if _, ok := Resolve(srcPath, l.Target); !ok {
-			return true
-		}
-	}
-	return false
 }

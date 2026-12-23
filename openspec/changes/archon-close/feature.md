@@ -14,7 +14,7 @@ Branch: `claude/project-thread-jsaujv` (from `master` at e77b9ac). Delivery: pus
 
 ## Scope
 
-- In: a new `internal/closing/` package, `cmd/archon/`, the feature-route rules in `internal/initcmd/templates.go` and their tests, the main specs odd-feature-route and odd-routing, `README.md`, the root `CLAUDE.md` and `AGENTS.md`.
+- In: a new `internal/closing/` package, the link rewriter in `internal/mapgen/` and the session parser in `internal/route/` that it uses, `cmd/archon/`, the feature-route rules in `internal/initcmd/templates.go` and their tests, the main specs odd-feature-route and odd-routing, `README.md`, the root `CLAUDE.md` and `AGENTS.md`.
 - Out: `sdd-archive`, one PR per change on the SDD route (point 5), creating the commit or the pull request.
 - Risk: high. It gates the end of every change and moves files, so it needs a high-tier `archon review`.
 
