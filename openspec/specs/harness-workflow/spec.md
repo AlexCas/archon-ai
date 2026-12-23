@@ -332,13 +332,14 @@ The SDD session preflight MUST be a fixed standard default expressed as prose in
 orchestrator files (`CLAUDE.md`/`AGENTS.md`) and their source template — NOT a Go config
 struct and NOT a per-session multi-group questionnaire. The preflight MUST apply only
 once [[odd-routing]] has routed the work to SDD; inline work MUST NOT trigger it. The
-standard default is: Ritmo=interactivo, Artefactos=OpenSpec, PRs=ask-but-default-chained,
+standard default is: Ritmo=one plan approval, Artefactos=OpenSpec, PRs=ask-but-default-chained,
 Revisión=800 lines. The default path MUST be applied SILENTLY (no preflight ceremony).
 The orchestrator MUST surface a scoped one-line decision ONLY on a genuine deviation:
 (a) the estimate exceeds the 800-line budget, (b) the change is trivially small (suggest
 a single PR), or (c) the user explicitly asks to adjust. An `sdd-explore` `small`
 classification MUST NOT be a deviation and MUST NOT trigger a `track: fast` suggestion.
-Absent a deviation, no preflight question is asked.
+Absent a deviation, no preflight question is asked. With `autonomy.sdd_approval: plan` a
+deviation MUST go inside the plan question, not in a pause of its own.
 (Previously: applied to every session regardless of route; the prose also carried deviation (d), explore `small` -> suggest `track: fast`.)
 
 #### Scenario: Standard default is applied silently
@@ -382,4 +383,45 @@ Scenario: Inline work skips the preflight
   Given odd-routing classified authorized work as small
   When the leader runs it inline
   Then the orchestrator MUST NOT apply the preflight or ask a preflight question
+```
+
+### Requirement: One Plan Approval Before Apply
+
+On the SDD route the Human Review Gate MUST fire as `autonomy.sdd_approval` in
+`.archon/config.yaml` says. `plan` (the default when absent) MUST run the planning phases
+(propose, spec, design, tasks) without pausing, then show the whole plan and ask once.
+`phase` MUST pause after each of them; any other value MUST mean `phase`. Apply MUST NOT
+start without the user's approval, and silence is not approval. `fast` and `bugfix` plan only
+a spec, so they pause once, after it. In `plan` mode the leader MAY stop earlier only when an
+open question changes what the later phases would plan, and MUST show the plan again when
+apply has to leave it.
+
+#### Scenario: Plan mode asks once
+
+```gherkin
+@happy
+Scenario: Plan mode asks once
+  Given a full-track change and no autonomy section
+  When propose, spec, design and tasks complete
+  Then the user is asked once, with the whole plan, before apply
+```
+
+#### Scenario: Phase mode keeps every pause
+
+```gherkin
+@edge
+Scenario: Phase mode keeps every pause
+  Given autonomy.sdd_approval is "phase"
+  When the spec phase completes
+  Then the user is asked before the design phase starts
+```
+
+#### Scenario: Apply never starts without approval
+
+```gherkin
+@security @error
+Scenario: Apply never starts without approval
+  Given a complete plan the user has not answered
+  When the leader would start apply
+  Then it MUST NOT start apply
 ```

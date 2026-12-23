@@ -70,3 +70,22 @@ Feature: harness-workflow triggers automatic map.md regen
     When the orchestrator prepares the track decision
     Then track fast is only set after the user confirms the scoped suggestion
     And harness-workflow never sets track fast without that confirmation
+
+  # Requirement: One Plan Approval Before Apply
+  @happy
+  Scenario: Plan mode asks once
+    Given a full-track change and no autonomy section
+    When propose, spec, design and tasks complete
+    Then the user is asked once, with the whole plan, before apply
+
+  @edge
+  Scenario: Phase mode keeps every pause
+    Given autonomy.sdd_approval is "phase"
+    When the spec phase completes
+    Then the user is asked before the design phase starts
+
+  @security @error
+  Scenario: Apply never starts without approval
+    Given a complete plan the user has not answered
+    When the leader would start apply
+    Then it MUST NOT start apply

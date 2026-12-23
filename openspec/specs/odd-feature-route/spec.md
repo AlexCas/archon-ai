@@ -211,9 +211,8 @@ Scenario: No commit on the default branch or with tool attribution
 
 The feature route MUST NOT impose a PR-size cap. The 800-line PR review budget belongs to
 the SDD-route preflight only and MUST NOT be applied to the feature route: no forced
-slicing and no budget-deviation question. Push, PR, and merge are separate delivery
-decisions the user owns; the leader MUST NOT push, open a PR, or merge without the user's
-decision. The SDD route keeps its 800-line budget unchanged.
+slicing and no budget-deviation question. After the closing commit the leader MUST deliver as
+the [[odd-routing]] "Autonomy Policy" says, and MUST NOT merge. The SDD route keeps its 800-line budget unchanged.
 
 #### Scenario: Large feature is not sliced by line count
 
@@ -235,14 +234,15 @@ Scenario: SDD route keeps the 800-line budget
   Then the 800-line review budget deviation is surfaced as before
 ```
 
-#### Scenario: Delivery waits for the user
+#### Scenario: Delivery follows the autonomy policy
 
 ```gherkin
 @security
-Scenario: Delivery waits for the user
-  Given all feature-route tasks are committed on the feature branch
-  When the user has not decided on delivery
-  Then the leader MUST NOT push, open a PR, or merge
+Scenario: Delivery follows the autonomy policy
+  Given the closing commit is on the feature branch and the review passed
+  When autonomy.delivery is absent or "pr"
+  Then the leader pushes the branch and opens one pull request
+  And it MUST NOT merge
 ```
 
 ### Requirement: Feature Route Resume Protocol

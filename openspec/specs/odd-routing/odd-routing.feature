@@ -143,3 +143,30 @@ Feature: ODD routing front door
     Given a change with an existing state.yaml
     When the leader runs its next phase
     Then it delegates to "archon-<phase>" as Rule 3 states
+
+  # Requirement: Autonomy Policy
+  @happy
+  Scenario: Reviewed work is delivered without asking
+    Given an authorized change with passing tests and a passing review
+    And .archon/config.yaml has no autonomy section
+    When the leader reaches delivery
+    Then it pushes the work branch and opens one pull request without asking
+    And it reports what changed, why and how it was tested
+
+  @security
+  Scenario: Merge always waits for the user
+    Given an open pull request with green checks and any value of autonomy.delivery
+    When the user has not asked for the merge
+    Then the leader MUST NOT merge it
+
+  @security @edge
+  Scenario: Unknown delivery value is the most cautious one
+    Given .archon/config.yaml sets autonomy.delivery to "merge"
+    When the effective delivery mode is read
+    Then it is "commit"
+
+  @error
+  Scenario: Second review failure pauses the work
+    Given a review that failed again after its one correction
+    When the leader reads the escalated verdict
+    Then it reports "Needs your decision" and does not deliver

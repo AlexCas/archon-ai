@@ -52,7 +52,8 @@ Load this skill when a planned PR may exceed **400 changed lines**, SDD forecast
 ## Execution Steps
 
 1. Estimate changed lines and identify independent work units.
-2. Ask for a chain strategy when none is cached and the budget is exceeded.
+2. When the budget is exceeded and no chain strategy is cached, take the one in the
+   approved plan, or the session preflight default. Ask only when neither exists.
 3. Create branches/PRs using the chosen strategy only.
 4. Add Chain Context to each PR without replacing the repo PR template.
 5. Verify each PR independently: CI/tests/docs/manual checks, rollback scope, and clean diff.
@@ -61,16 +62,16 @@ Load this skill when a planned PR may exceed **400 changed lines**, SDD forecast
 7. After the LAST child PR merges into the tracker branch, run the **integrated
    judge on the tracker branch** (evaluate all change files as a unified whole via
    `[[harness-judge]]`). Detect the "last child merged" state explicitly, not by
-   waiting on a GitHub event: in interactive mode confirm it with the user; in auto
-   mode verify on the tracker branch that every child PR is merged (e.g. `gh pr view`
-   per child, or that the tracker contains each child's commits) before triggering
-   the integrated judge. The integrated judge is the gate for BOTH the archive step
+   waiting on a GitHub event or asking the user: verify on the tracker
+   branch that every child PR is merged (e.g. `gh pr view` per child, or that the
+   tracker contains each child's commits) before triggering the integrated judge. The integrated judge is the gate for BOTH the archive step
    and the tracker merge. If it fails, re-apply on the tracker and re-judge before
    proceeding (bounded by the same max-3-retries cap as Rule 8, applied to the
    integrated judge on the tracker) — do NOT archive and do NOT merge the tracker.
 8. Once the integrated judge passes, stage the archive commit on the tracker branch
    (spec merge → folder move → `archon map --backfill`/`--check` STOP gate →
-   `SESSION_STATUS.md` move, one commit), THEN merge the tracker PR to `main`. See
+   `SESSION_STATUS.md` move, one commit), THEN report the tracker PR ready for the user to
+   merge to `main`; merging is always the user's decision. See
    `[[sdd-archive]]` for the archive mechanics.
 
 ## Output Contract

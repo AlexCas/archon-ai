@@ -253,11 +253,29 @@ explore → propose → spec → design → tasks → apply → verify → judge
 
 ### Control Gates
 
-The orchestrator instructions (`CLAUDE.md`) enforce three mandatory control gates:
+On the SDD route, the orchestrator instructions (`CLAUDE.md`) enforce three control gates:
 
-1. **SDD Session Preflight** — Forces execution mode, artifact store, PR strategy, and review budget before any SDD command
+1. **SDD Session Preflight** — Applies a default pace, PR strategy and review budget, and asks only when the change does not fit them
 2. **Vague Request Guard** — Prevents vague requests like "add auth" from being delegated without clarification
-3. **Human Review Gate** — Pauses after every phase with editable artifacts (propose, spec, design, tasks) for human approval
+3. **Human Review Gate** — Shows you the complete plan and asks for one approval before anything is implemented
+
+### Autonomy
+
+Archon works from your request to an open pull request without asking for permission. It stops
+only for decisions that are yours: scope, merging or releasing, anything that cannot be undone,
+permissions and security, a review that failed twice, and the plan on the SDD route. Two keys
+adjust this:
+
+| Key | Values |
+|---|---|
+| `autonomy.delivery` | `pr` (default): push the branch and open the pull request. `push`: push only. `commit`: stop at local commits. |
+| `autonomy.sdd_approval` | `plan` (default): one approval of the whole plan. `phase`: a pause after every planning phase. |
+
+```bash
+archon config set autonomy.delivery commit
+```
+
+No value lets Archon merge.
 
 ### Strict TDD Mode
 
@@ -285,6 +303,9 @@ playwright:
 security:
   enabled: false         # weave the opt-in security baseline into the SDD phases
   profile: cli           # "cli" | "web"
+autonomy:                # optional; these are the defaults
+  delivery: pr           # "pr" | "push" | "commit"
+  sdd_approval: plan     # "plan" | "phase"
 models:
   default:               # structured provider/model with optional reasoning effort
     provider: anthropic

@@ -37,7 +37,7 @@ func TestODDFrontDoor(t *testing.T) {
 		}},
 		{"Authorization_ChangeAllowed", []string{"explicit request to change something authorizes that change"}},
 		{"Decision_Destructive", []string{
-			"scope, irreversible or destructive actions, security or permission, or delivery",
+			"Ask the user only about the decisions listed under Autonomy",
 			"report `Needs your decision` and wait",
 		}},
 		{"Decision_Routine", []string{"NEVER ask for confirmation of routine, reversible steps"}},
@@ -317,7 +317,7 @@ func TestFeatureRouteContract(t *testing.T) {
 			"record the commit SHA",
 		}},
 		{"NoPRCap", []string{"no PR-size cap", "The 800-line budget belongs to the SDD preflight only"}},
-		{"DeliveryIsUserDecision", []string{"push, PR and merge are the user's decision"}},
+		{"DeliveryFollowsAutonomy", []string{"Deliver as `autonomy.delivery` says (see Autonomy)", "after the closing commit", "never merge"}},
 		{"ResumeOrder", []string{"`SESSION_STATUS.md`, then `feature.md` in full, then `git status`", "`git diff`", "`git log <branch-point>..`"}},
 		{"ResumeMissingCommitReopens", []string{"recorded commit is absent from the branch", "unfinished"}},
 		{"ResumeReadBeforeAct", []string{"before writing or committing"}},
@@ -461,5 +461,80 @@ func TestODDNoLegacyResumabilityWording(t *testing.T) {
 				t.Errorf("%s still carries the legacy not-resumable-in-one-session wording", h.name)
 			}
 		})
+	}
+}
+
+// TestAutonomySection pins the autonomy policy on both harnesses.
+func TestAutonomySection(t *testing.T) {
+	cases := []struct {
+		name string
+		want []string
+	}{
+		{"AppliesEverywhere", []string{"## Autonomy", "Applies to every authorized change, on every route"}},
+		{"ClosedList", []string{
+			"These decisions are always the user's, and nothing else pauses the work",
+			"Scope: the request is ambiguous in a way that changes the result, or the work needs to go beyond what was asked",
+			"Merging a pull request, releasing, tagging, publishing or deploying",
+			"Deleting data, branches or files outside the change, rewriting pushed history, or any other step that cannot be undone",
+			"Permissions, credentials and security settings, including the `autonomy` section itself",
+			"A review that failed twice (`escalated`), one that cannot run (`candidate: none`), or a judge that used its retries",
+			"On the SDD route, the plan (see Human Review Gate)",
+		}},
+		{"DeliveryModes", []string{
+			"`pr` (default when the file or the key is absent)",
+			"`push`: push the work branch and stop",
+			"`commit`: stop at local commits",
+			"Any other value means `commit`",
+		}},
+		{"DeliveryLimits", []string{
+			"only after the tests and the review that the route requires have passed",
+			"Never push to the default branch, never force-push",
+			"Commit only the files of this change; leave the user's other uncommitted work alone",
+			"no value of `autonomy.delivery` allows a merge",
+		}},
+		{"UserWordsWin", []string{"What the user says in the conversation wins over the config"}},
+		{"ReportOnce", []string{"what changed, why, how it was tested"}},
+	}
+	for _, h := range oddHarnesses {
+		content := oddRender(t, h)
+		for _, c := range cases {
+			t.Run(h.name+"/"+c.name, func(t *testing.T) {
+				for _, w := range c.want {
+					if !strings.Contains(content, w) {
+						t.Errorf("missing %q", w)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestPlanGate pins the single approval that replaced the four SDD gates.
+func TestPlanGate(t *testing.T) {
+	for _, h := range oddHarnesses {
+		content := oddRender(t, h)
+		for _, w := range []string{
+			"## Human Review Gate (SDD route)",
+			"`plan` (default when the file or the key is absent)",
+			"run propose, spec, design and tasks without pausing",
+			"\"¿Apruebas este plan o quieres ajustar algo?\"",
+			"`phase`: pause after every one of those phases",
+			"\"¿Quieres ajustar algo en esta fase antes de continuar?\"",
+			"Any other value means `phase`",
+			"NEVER start apply without the user's approval of the plan",
+			"do NOT assume approval",
+			"The `fast` and `bugfix` tracks plan only a spec, so they pause once, after it",
+			"In `plan` mode the deviation goes inside the plan question, not in a pause of its own",
+			"show the plan again when apply has to leave it",
+		} {
+			if !strings.Contains(content, w) {
+				t.Errorf("%s: missing %q", h.name, w)
+			}
+		}
+		for _, old := range []string{"Not even in \"auto\" mode", "wait for confirmation before continuing", "push, PR and merge are the user's decision"} {
+			if strings.Contains(content, old) {
+				t.Errorf("%s: still says %q", h.name, old)
+			}
+		}
 	}
 }
