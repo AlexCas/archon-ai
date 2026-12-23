@@ -23,12 +23,13 @@ The source is the list of open advisories in `openspec/changes/archive/2026-12-2
 
 ## Tasks
 
-- T1 (S1, S2, S3, S5) inline, pending.
-- T2 (S1, S4, S6) inline, pending. Rules, main specs, README and the root files.
+- T1 (S1, S2, S3, S5) inline, done. RED: misplaced keys loaded, argument errors printed nothing, the TUI overwrote the section and announced nothing. GREEN: `go test ./internal/config ./internal/initcmd ./internal/tui ./cmd/archon`. Commit 22fdd90.
+- T2 (S1, S4, S6) inline, done. Rules, main specs, README and the root files. RED: the pinned sentences were missing from both harnesses. GREEN: `go test ./internal/initcmd`. S4 was checked in a scratch repository: `git log -p` hides content that a merge added, `git log --cc` shows it. Commit a40bfe2.
+- Full suite: passes, except two `internal/tui` tests that fail only as root; both pass as an unprivileged user.
 
 ## Next step
 
-T1.
+High-tier `archon review`.
 
 ## Log
 
