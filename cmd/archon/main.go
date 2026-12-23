@@ -244,6 +244,9 @@ func newInitCmd(stdout, stderr io.Writer) *cobra.Command {
 			fmt.Fprintf(stdout, "  Agent:    %s\n", result.Agent)
 			fmt.Fprintf(stdout, "  Skills:   %d extracted\n", result.ExtractedCount)
 			fmt.Fprintf(stdout, "  Config:   %s\n", result.ConfigPath)
+			if result.AutonomyNotice != "" {
+				fmt.Fprintf(stdout, "\n%s\n", result.AutonomyNotice)
+			}
 			return nil
 		},
 	}
@@ -375,9 +378,8 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 				fmt.Fprintf(stdout, "  Your previous orchestrator file %s as %s\n", verb, result.TemplateBackup)
 			}
 
-			if result.DeliveryNotice {
-				fmt.Fprintln(stdout, "\nArchon now pushes the work branch and opens the pull request without asking; merging stays with you.\n"+
-					"  Run 'archon config set autonomy.delivery commit' to keep the work local.")
+			if result.AutonomyNotice != "" {
+				fmt.Fprintf(stdout, "\n%s\n", result.AutonomyNotice)
 			}
 
 			fmt.Fprintf(stdout, "\nScope: skills are machine-wide (%s) — this refresh affects all symlinked projects.\n", result.GlobalSkillsDir)

@@ -52,6 +52,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 
 ## Archive
 ### 2026-12-23
+- [autonomy-followup](changes/archive/2026-12-23-autonomy-followup/feature.md)
 - [autonomy-policy](changes/archive/2026-12-23-autonomy-policy/feature.md)
 - [harness-activation](changes/archive/2026-12-23-harness-activation/feature.md)
 - [odd-review](changes/archive/2026-12-23-odd-review/proposal.md)

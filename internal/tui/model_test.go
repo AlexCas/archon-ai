@@ -13,6 +13,7 @@ import (
 	"github.com/archon-ai/archon/internal/initcmd"
 	"github.com/archon-ai/archon/internal/opencode"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestNewModel(t *testing.T) {
@@ -165,7 +166,7 @@ func TestModel_Update_Save(t *testing.T) {
 			t.Error("save cmd should return a message")
 		}
 		if str, ok := result.(string); ok {
-			if str != "✓ Configuration saved" {
+			if !strings.HasPrefix(str, "✓ Configuration saved") {
 				t.Errorf("save result = %q, want %q", str, "✓ Configuration saved")
 			}
 		}
@@ -884,5 +885,96 @@ func TestSaveConfig_NoEditsIsByteIdentical(t *testing.T) {
 	}
 	if strings.Contains(string(after), "roles") {
 		t.Error("roles key must not be written")
+	}
+}
+
+func TestSaveConfig_KeepsAutonomySetMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	seed := &config.Config{HomeDir: dir, Agent: "claude"}
+	if err := seed.Save(); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *config.Config {
+		t.Helper()
+		c := &config.Config{HomeDir: dir}
+		if err := c.Load(os.DirFS(dir)); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	m := NewModel(load(), dir)
+
+	want := config.Autonomy{Delivery: "commit", SDDApproval: "phase"}
+	outside := load()
+	outside.Autonomy = want
+	if err := outside.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err, ok := m.saveConfig()().(error); ok {
+		t.Fatal(err)
+	}
+	if got := load().Autonomy; got != want {
+		t.Errorf("the open TUI overwrote autonomy: %+v", got)
+	}
+
+	path := filepath.Join(dir, ".archon", "config.yaml")
+	broken := []byte("autonomy: {delivry: commit}\n")
+	if err := os.WriteFile(path, broken, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m.saveConfig()().(error); !ok {
+		t.Error("saved over a config that cannot be read")
+	}
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, broken) {
+		t.Errorf("the unreadable config was replaced:\n%s", got)
+	}
+}
+
+func TestSaveConfig_AnnouncesNewRulesOnce(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "CLAUDE.md"), []byte("old rules\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	if msg, _ := m.saveConfig()().(string); !strings.Contains(msg, "autonomy.delivery commit") {
+		t.Errorf("no notice: %q", msg)
+	}
+	if msg, _ := m.saveConfig()().(string); msg != "✓ Configuration saved" {
+		t.Errorf("second save: %q", msg)
+	}
+}
+
+func TestSaveConfig_FailureAfterTheRulesStillAnnounces(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte("{broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	if err, ok := m.saveConfig()().(error); !ok || !strings.Contains(err.Error(), "autonomy.delivery commit") {
+		t.Errorf("the notice was lost: %v", err)
+	}
+}
+
+func TestAgentInit_AnnouncesAndFitsTheScreen(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	sized, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	m = sized.(Model)
+
+	next, _ := m.Update(m.runAgentInit("claude", false)())
+	view := next.(Model).View()
+	if !strings.Contains(view, "autonomy.delivery") || !strings.Contains(view, "merging stays with") {
+		t.Errorf("no notice after init:\n%s", view)
+	}
+	if h := lipgloss.Height(view); h > 30 {
+		t.Errorf("the notice makes the view %d lines high:\n%s", h, view)
+	}
+	if w := lipgloss.Width(view); w > 80 {
+		t.Errorf("the view is %d columns wide", w)
 	}
 }

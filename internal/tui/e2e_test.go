@@ -169,7 +169,7 @@ func TestEdgeCases_SaveWithoutChanges(t *testing.T) {
 
 	result := cmd()
 	if str, ok := result.(string); ok {
-		if str != "✓ Configuration saved" {
+		if !strings.HasPrefix(str, "✓ Configuration saved") {
 			t.Errorf("save result = %q, want %q", str, "✓ Configuration saved")
 		}
 	}

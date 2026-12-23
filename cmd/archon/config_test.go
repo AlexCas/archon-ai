@@ -1120,6 +1120,11 @@ func TestConfigCmd_ErrorsReachTheUser(t *testing.T) {
 	if e, code := run("set", "autonomy.delivery", "bogus"); code != 1 || !strings.Contains(e, "supported: pr, push, commit") {
 		t.Errorf("set: %d %q", code, e)
 	}
+	for _, args := range [][]string{{"set", "autonomy.delivery"}, {"get"}, {"list", "extra"}, {"get", "--bogus"}} {
+		if e, code := run(args...); code != 1 || strings.TrimSpace(e) == "" {
+			t.Errorf("%v: %d %q", args, code, e)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(tmpDir, ".archon", "config.yaml"), []byte("autonomy: {delivry: commit}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

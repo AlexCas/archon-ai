@@ -54,6 +54,8 @@ type Autonomy struct {
 }
 
 // autonomyKeys lists the YAML keys of Autonomy; a new field needs its key here.
+// checkAutonomyName also rejects them, and names close to them, at the top level,
+// so a key cannot resemble the name of another section.
 var autonomyKeys = []string{"delivery", "sdd_approval"}
 
 // UnmarshalYAML rejects unknown keys: a typo such as "delivry: commit" would
@@ -69,6 +71,57 @@ func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
 	}
 	type plain Autonomy
 	return n.Decode((*plain)(a))
+}
+
+// checkAutonomyName rejects top-level keys that look like a misspelled or
+// misplaced autonomy section. YAML ignores unknown keys, so a restriction under
+// "Autonomy:" or "autonomy.delivery:" would otherwise read as the default.
+func checkAutonomyName(data []byte) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return err
+	}
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil
+	}
+	top := doc.Content[0].Content
+	for i := 0; i < len(top); i += 2 {
+		k := top[i]
+		if k.Value == "autonomy" {
+			continue
+		}
+		name := strings.ToLower(k.Value)
+		if strings.HasPrefix(name, "autonomy") || editDistance(name, "autonomy") <= 2 {
+			return fmt.Errorf("line %d: unknown section %q; did you mean \"autonomy\"?", k.Line, k.Value)
+		}
+		for _, key := range autonomyKeys {
+			if editDistance(name, key) <= 2 {
+				return fmt.Errorf("line %d: unknown section %q; %s belongs inside the autonomy section", k.Line, k.Value, key)
+			}
+		}
+	}
+	return nil
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	row := make([]int, len(rb)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i, ca := range ra {
+		diag := row[0]
+		row[0] = i + 1
+		for j, cb := range rb {
+			cost := 1
+			if ca == cb {
+				cost = 0
+			}
+			diag, row[j+1] = row[j+1], min(row[j+1]+1, row[j]+1, diag+cost)
+		}
+	}
+	return row[len(rb)]
 }
 
 // DeliveryModes and SDDApprovalModes list the valid values, default first and
@@ -138,6 +191,9 @@ func (c *Config) Load(fsys fs.FS) error {
 	c.Judge.Enabled = true
 
 	if err := yaml.Unmarshal(data, c); err != nil {
+		return fmt.Errorf("unmarshal config: %w", err)
+	}
+	if err := checkAutonomyName(data); err != nil {
 		return fmt.Errorf("unmarshal config: %w", err)
 	}
 

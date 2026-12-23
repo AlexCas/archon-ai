@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -46,7 +47,7 @@ type Model struct {
 	judgeTab      judgeTabState
 	mutationTab   mutationTabState
 	playwrightTab playwrightTabState
-	securityTab securityTabState
+	securityTab   securityTabState
 	agentTab      agentTabState
 }
 
@@ -107,7 +108,7 @@ func NewModel(cfg *config.Config, projectDir string) Model {
 		judgeTab:      newJudgeTabState(cfg.Judge),
 		mutationTab:   newMutationTabState(cfg.MutationTesting),
 		playwrightTab: newPlaywrightTabState(cfg.Playwright),
-		securityTab: newSecurityTabState(cfg.Security),
+		securityTab:   newSecurityTabState(cfg.Security),
 		agentTab:      newAgentTabState(cfg.Agent),
 	}
 }
@@ -289,7 +290,7 @@ func (m Model) renderTabs() string {
 func (m Model) renderTabContent() string {
 	style := lipgloss.NewStyle().
 		Width(m.width-2).
-		Height(m.height-8).
+		Height(m.height-8-m.extraStatusLines()).
 		Padding(1, 2)
 
 	switch m.activeTab {
@@ -318,8 +319,18 @@ func (m Model) renderHelp() string {
 	return style.Render("tab: next | shift+tab: prev | ctrl+s: save | ctrl+q: quit")
 }
 
+// extraStatusLines is how much the status exceeds the single line, plus its
+// margin, that the layout reserves.
+func (m Model) extraStatusLines() int {
+	if m.statusMsg == "" {
+		return 0
+	}
+	return max(0, lipgloss.Height(m.renderStatus())-2)
+}
+
 func (m Model) renderStatus() string {
 	style := lipgloss.NewStyle().
+		Width(m.width).
 		Padding(0, 1).
 		MarginBottom(1)
 
@@ -334,53 +345,84 @@ func (m Model) renderStatus() string {
 
 func (m Model) saveConfig() tea.Cmd {
 	return func() tea.Msg {
-		// Clone config before mutation so we can rollback on failure
-		cfg := m.config.Clone()
-		m.modelsTab.applyToConfig(cfg)
-		m.judgeTab.applyToConfig(cfg)
-		m.mutationTab.applyToConfig(cfg)
-		m.playwrightTab.applyToConfig(cfg)
-		m.securityTab.applyToConfig(cfg)
-		m.agentTab.applyToConfig(cfg)
-
-		if err := cfg.Save(); err != nil {
-			return fmt.Errorf("save config: %w", err)
+		status, err := m.writeConfig()
+		if err != nil {
+			return err
 		}
-
-		// Regenerate orchestrator template to reflect updated config
-		if err := regenerateTemplate(m.projectDir, cfg); err != nil {
-			return fmt.Errorf("saved config but failed to regenerate orchestrator: %w", err)
-		}
-
-		// For opencode projects, merge the archon-leader agent into the project
-		// opencode.json using the same writer as init so both paths produce
-		// byte-identical output. No-op when models.leader is empty.
-		if cfg.Agent == "opencode" {
-			if _, err := initcmd.MergeOpencodeAgent(m.projectDir, cfg.Models, io.Discard); err != nil {
-				return fmt.Errorf("saved config but failed to merge opencode agent: %w", err)
-			}
-		}
-
-		// For claude projects, write/update .claude/agents/archon-<phase>.md
-		// files using the same writer as init so both paths produce
-		// byte-identical output. No-op when no models are resolvable.
-		if cfg.Agent == "claude" {
-			if _, err := initcmd.WriteClaudeAgents(m.projectDir, cfg.Models, io.Discard); err != nil {
-				return fmt.Errorf("saved config but failed to write claude agents: %w", err)
-			}
-			// Hooks are tied to the claude agent selection itself (see
-			// init.go) — no separate toggle, so the TUI save path writes
-			// them unconditionally too, matching the CLI init path.
-			if _, err := initcmd.WriteClaudeHooks(m.projectDir, io.Discard); err != nil {
-				return fmt.Errorf("saved config but failed to write claude hooks: %w", err)
-			}
-		}
-
-		// Only update in-memory config after save, regenerate, and merge succeed
-		m.config = cfg
-
-		return "✓ Configuration saved"
+		return status
 	}
+}
+
+func (m Model) writeConfig() (_ string, err error) {
+	// Clone config before mutation so we can rollback on failure
+	cfg := m.config.Clone()
+	// No tab edits autonomy, so the file wins: the user may have restricted it
+	// while the TUI was open.
+	disk := &config.Config{}
+	switch err := disk.Load(os.DirFS(m.projectDir)); {
+	case err == nil:
+		cfg.Autonomy = disk.Autonomy
+	case !errors.Is(err, fs.ErrNotExist):
+		return "", fmt.Errorf("config not saved: %w", err)
+	}
+	m.modelsTab.applyToConfig(cfg)
+	m.judgeTab.applyToConfig(cfg)
+	m.mutationTab.applyToConfig(cfg)
+	m.playwrightTab.applyToConfig(cfg)
+	m.securityTab.applyToConfig(cfg)
+	m.agentTab.applyToConfig(cfg)
+
+	if err := cfg.Save(); err != nil {
+		return "", fmt.Errorf("save config: %w", err)
+	}
+
+	var notice string
+	templatePath := filepath.Join(m.projectDir, templateFileName(cfg.Agent))
+	if !initcmd.HasAutonomyRules(templatePath) {
+		notice = initcmd.AutonomyNotice(cfg.Autonomy, false)
+	}
+	defer func() { err = initcmd.KeepNotice(err, templatePath, notice) }()
+
+	// Regenerate orchestrator template to reflect updated config
+	if err := regenerateTemplate(m.projectDir, cfg); err != nil {
+		return "", fmt.Errorf("saved config but failed to regenerate orchestrator: %w", err)
+	}
+
+	// For opencode projects, merge the archon-leader agent into the project
+	// opencode.json using the same writer as init so both paths produce
+	// byte-identical output. No-op when models.leader is empty.
+	if cfg.Agent == "opencode" {
+		if _, err := initcmd.MergeOpencodeAgent(m.projectDir, cfg.Models, io.Discard); err != nil {
+			return "", fmt.Errorf("saved config but failed to merge opencode agent: %w", err)
+		}
+	}
+
+	// For claude projects, write/update .claude/agents/archon-<phase>.md
+	// files using the same writer as init so both paths produce
+	// byte-identical output. No-op when no models are resolvable.
+	if cfg.Agent == "claude" {
+		if _, err := initcmd.WriteClaudeAgents(m.projectDir, cfg.Models, io.Discard); err != nil {
+			return "", fmt.Errorf("saved config but failed to write claude agents: %w", err)
+		}
+		// Hooks are tied to the claude agent selection itself (see
+		// init.go) — no separate toggle, so the TUI save path writes
+		// them unconditionally too, matching the CLI init path.
+		if _, err := initcmd.WriteClaudeHooks(m.projectDir, io.Discard); err != nil {
+			return "", fmt.Errorf("saved config but failed to write claude hooks: %w", err)
+		}
+	}
+
+	// Only update in-memory config after save, regenerate, and merge succeed
+	m.config = cfg
+
+	return withNotice("✓ Configuration saved", notice), nil
+}
+
+func withNotice(status, notice string) string {
+	if notice == "" {
+		return status
+	}
+	return status + "\n" + notice
 }
 
 // regenerateTemplate re-renders the orchestrator markdown file (CLAUDE.md or
@@ -461,7 +503,7 @@ func (m Model) runAgentInit(agent string, overwrite bool) tea.Cmd {
 
 		return agentInitDoneMsg{
 			cfg:     reloaded,
-			summary: fmt.Sprintf("✓ Agent initialized: %s (%d skills)", result.Agent, result.ExtractedCount),
+			summary: withNotice(fmt.Sprintf("✓ Agent initialized: %s (%d skills)", result.Agent, result.ExtractedCount), result.AutonomyNotice),
 		}
 	}
 }

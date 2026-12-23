@@ -165,6 +165,18 @@ Feature: ODD routing front door
     When the effective delivery mode is read
     Then it is "commit"
 
+  @security @error
+  Scenario: Misspelled section is an error
+    Given .archon/config.yaml writes "Autonomy:" with delivery "commit"
+    When archon loads the configuration
+    Then it fails and names the misspelled key
+
+  @edge
+  Scenario: Interrupted delivery resumes
+    Given a work branch with an archive commit that was never pushed
+    When the user asks a new session to continue it and there is no SESSION_STATUS.md
+    Then the leader continues at delivery as autonomy.delivery says
+
   @error
   Scenario: Second review failure pauses the work
     Given a review that failed again after its one correction

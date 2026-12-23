@@ -294,28 +294,89 @@ func TestUpdate_AgentOverrideLeavesHarnessFiles(t *testing.T) {
 	}
 }
 
-func TestUpdate_AnnouncesAutomaticDelivery(t *testing.T) {
+func TestUpdate_AnnouncesTheNewDefaults(t *testing.T) {
 	home, project := harnessProject(t, "claude")
 	path := filepath.Join(project, "CLAUDE.md")
 	stale := func() { writeFile(t, path, appendTemplateMarker("old rules\n")) }
 
 	stale()
-	if res := runUpdate(t, home, project, nil); !res.DeliveryNotice {
-		t.Error("new rules without an autonomy choice were not announced")
+	check := runUpdate(t, home, project, func(o *UpdateOptions) { o.Check = true })
+	if !strings.HasPrefix(check.AutonomyNotice, "After the update, Archon will push") {
+		t.Errorf("--check does not word the notice as pending: %q", check.AutonomyNotice)
 	}
-	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+	if res := runUpdate(t, home, project, nil); !strings.HasPrefix(res.AutonomyNotice, "Archon now pushes") {
+		t.Errorf("new rules without an autonomy choice were not announced: %q", res.AutonomyNotice)
+	}
+	if res := runUpdate(t, home, project, nil); res.AutonomyNotice != "" {
 		t.Error("announced again with nothing refreshed")
 	}
 	cfg := &config.Config{HomeDir: project}
 	if err := cfg.Load(os.DirFS(project)); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Autonomy.Delivery = "commit"
+	cfg.Autonomy = config.Autonomy{Delivery: "commit", SDDApproval: "phase"}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}
 	stale()
-	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+	if res := runUpdate(t, home, project, nil); res.AutonomyNotice != "" {
 		t.Error("announced although the user already chose")
+	}
+}
+
+func TestAutonomyNotice(t *testing.T) {
+	const push, plan = "autonomy.delivery commit", "autonomy.sdd_approval phase"
+	for _, pending := range []bool{false, true} {
+		for _, c := range []struct {
+			in         config.Autonomy
+			push, plan bool
+		}{
+			{config.Autonomy{}, true, true},
+			{config.Autonomy{Delivery: "pr"}, false, true},
+			{config.Autonomy{SDDApproval: "plan"}, true, false},
+			{config.Autonomy{Delivery: "commit", SDDApproval: "phase"}, false, false},
+		} {
+			n := AutonomyNotice(c.in, pending)
+			if strings.Contains(n, push) != c.push || strings.Contains(n, plan) != c.plan {
+				t.Errorf("%+v pending=%v: %q", c.in, pending, n)
+			}
+			if pending && strings.Contains(n, "now") {
+				t.Errorf("a pending notice says it already happened: %q", n)
+			}
+		}
+	}
+}
+
+func TestUpdate_FailureAfterTheRulesStillAnnounces(t *testing.T) {
+	home, project := harnessProject(t, "claude")
+	writeFile(t, filepath.Join(project, "CLAUDE.md"), appendTemplateMarker("old rules\n"))
+	// Saving the config is the last step; a directory in its place makes it fail.
+	if err := os.Mkdir(filepath.Join(project, ".archon", "config.yaml.tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Update(UpdateOptions{HomeDir: home, ProjectDir: project, EmbeddedFS: updateEmbeddedFS()})
+	if err == nil || !strings.Contains(err.Error(), "autonomy.delivery commit") {
+		t.Errorf("the notice was lost: %v", err)
+	}
+}
+
+func TestHasAutonomyRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CLAUDE.md")
+	if HasAutonomyRules(path) {
+		t.Error("a missing file has no rules")
+	}
+	for content, want := range map[string]bool{
+		"# A\n\n## Autonomy\n\nx\n": true, "# A\r\n\r\n## Autonomy\r\n\r\nx\r\n": true, "# A\n\nsee Autonomy\n": false,
+	} {
+		writeFile(t, path, content)
+		if HasAutonomyRules(path) != want {
+			t.Errorf("%q: want %v", content, want)
+		}
+	}
+	for _, h := range oddHarnesses {
+		writeFile(t, path, oddRender(t, h))
+		if !HasAutonomyRules(path) {
+			t.Errorf("%s: the rendered rules are not recognized", h.name)
+		}
 	}
 }

@@ -333,6 +333,29 @@ func TestInitCommand_WithAgentFlag(t *testing.T) {
 	if !strings.Contains(output, "opencode") {
 		t.Errorf("init output = %q, want contains 'opencode'", output)
 	}
+	if !strings.Contains(output, "Archon now pushes") {
+		t.Errorf("init output = %q, want the autonomy notice", output)
+	}
+}
+
+func TestUpdateCommand_CheckAnnouncesPendingDefaults(t *testing.T) {
+	projectDir, _ := initForUpdate(t)
+	files, err := filepath.Glob(filepath.Join(projectDir, "*.md"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("orchestrator file: %v, %v", files, err)
+	}
+	if err := os.WriteFile(files[0], []byte("old rules\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	root := newRootCmd(&stdout, &stderr)
+	root.SetArgs([]string{"update", "--check", "--template"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "After the update, Archon will push") {
+		t.Errorf("update --check output = %q, want the pending notice", stdout.String())
+	}
 }
 
 // TestInitCommand_JudgeDefaultsToVerifyModel exercises the flag-assembly branch

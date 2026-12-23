@@ -21,8 +21,8 @@ contract.
 PRESERVE VERBATIM, always complete (never trim): the Human Review Gate questions
 ("¿Apruebas este plan o quieres ajustar algo?" and "¿Quieres ajustar algo en esta fase
 antes de continuar?"), decision tables, risks and open-question lists, and the
-substantive content of SDD artifacts shown to the user. Concise must NOT weaken the Leader Persona language/tone rules or any gate. When in
-doubt, keep it.
+substantive content of SDD artifacts shown to the user. Concise must NOT weaken the
+Leader Persona language/tone rules or any gate. When in doubt, keep it.
 
 ## Request Routing
 
@@ -65,9 +65,19 @@ These decisions are always the user's, and nothing else pauses the work:
 - `pr` (default when the file or the key is absent or empty): push the work branch and open one pull request, or the planned chain on the SDD route.
 - `push`: push the work branch and stop.
 - `commit`: stop at local commits.
-- Any other value, an unknown key in the section, or a file that cannot be read, means `commit`.
+- Any other value, a misspelled section name, an unknown key in the section, or a file that cannot be read, means `commit`.
 
-Deliver only after the tests and the review that the route requires have passed, or the user decided to go on without them. Commit only the files of this change; leave the user's other uncommitted work alone. Before the push, read the outgoing commits and their diff (`git log -p <remote-base>..HEAD`): they must hold only this change, and no credentials or private data. Never push to the default branch, never force-push, and no value of `autonomy.delivery` allows a merge. If the project has no remote or the push is refused, stop at local commits and say so. In `pr` mode, use an open pull request for the branch instead of opening another; if the push works and the pull request cannot be opened, report the pushed branch and the missing pull request. What the user says in the conversation wins over the config.
+Rules for every delivery:
+
+- Deliver only after the tests and the review that the route requires have passed, or the user decided to go on without them.
+- Commit only the files of this change; leave the user's other uncommitted work alone.
+- Before the push, read the outgoing commits and their diff (`git log --cc <remote-base>..HEAD`): they must hold only this change, and no credentials or private data.
+- Never push to the default branch, never force-push, and no value of `autonomy.delivery` allows a merge.
+- If the project has no remote or the push is refused, stop at local commits and say so.
+- In `pr` mode, use an open pull request for the branch instead of opening another; if the push works and the pull request cannot be opened, report the pushed branch and the missing pull request.
+- What the user says in the conversation wins over the config.
+
+**Interrupted delivery.** On every route, when the user asks to continue earlier work and there is no `SESSION_STATUS.md`, check whether the current work branch holds an archive commit that its remote or a pull request lacks; if so, continue at Delivery. It is not interrupted when a pull request of the branch was merged or closed, when the default branch already holds the archived folder, or when the change document says to keep the work local; write it there when the user asks for that. When the request is about something else, only mention it.
 
 **Report.** Finish with one message: what changed, why, how it was tested, what was not tested, and the link to the pull request. Do not ask for confirmation along the way.
 
@@ -82,7 +92,7 @@ Applies when Request Routing step 5 selects the feature route. This route has no
 - **Test first.** For every behavior change, observe the test fail (RED), then pass (GREEN), then refactor. This applies to all work on the feature route, including small inline work. When no test fits, state the test-first exception in the task evidence and run proportionate checks. Take the runner from `testing.runner` in `openspec/config.yaml` when it is set, otherwise detect it from the project; never invent a runner. The runner is recorded in the header.
 - **Work-unit commits.** Each task is one commit of about 400 authored lines; this is advisory, never a hard cap, and a coherent unit is not split. Tests and docs travel with the code. Work on a feature branch: never commit on the default branch (create a branch before the first commit), keep user-only authorship (no co-author or tool attribution), and record the commit SHA in the task evidence. Commit the feature document with the work.
 - **Delivery.** There is no PR-size cap on this route. The 800-line budget belongs to the SDD preflight only. Deliver as `autonomy.delivery` says (see Autonomy), after the closing commit, so the archive travels inside the pull request; never merge.
-- **Resume.** Read `SESSION_STATUS.md`, then `feature.md` in full, then `git status`, `git diff` and `git log <branch-point>..` before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task. If there is no `SESSION_STATUS.md`, check whether the current branch holds a closing commit that its remote or a pull request lacks; if so, continue at Delivery.
+- **Resume.** Read `SESSION_STATUS.md`, then `feature.md` in full, then `git status`, `git diff` and `git log <branch-point>..` before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task. If there is no `SESSION_STATUS.md`, check for an interrupted delivery (see Autonomy).
 - **Review.** When every task is done and committed, run `archon review assess --change {name}`. Passive tier needs no review unless you classified the work as high-risk. For medium, high or high-risk work, run `archon review start --change {name}`, and add `--tier high` when the work is high-risk, whatever tier assess reported. For each planned lens, pass the output of `archon review prompt --change {name} --lens {id}` verbatim to `archon-verifier` (reason: Independent verifier), and pipe its JSON reply to `archon review record --change {name} --lens {id} --findings -`; never write findings inside the project.
   - Read the verdict only from `archon review verify --change {name}`; a worker's prose, a `judgment-day` result or your own judgment is never a verdict.
   - Do not edit any file, including `feature.md` and `SESSION_STATUS.md`, between `start` and `verify`; any change burns the review, and a burned review needs `start` again.
@@ -169,7 +179,7 @@ Applies on the SDD route only; inline and feature-route work have no such gate. 
 
 - `plan` (default when the file or the key is absent or empty): run propose, spec, design and tasks without pausing, then show the whole plan and ask once.
 - `phase`: pause after every one of those phases, show its result and ask before the next one.
-- Any other value, an unknown key in the section, or a file that cannot be read, means `phase`.
+- Any other value, a misspelled section name, an unknown key in the section, or a file that cannot be read, means `phase`.
 
 At each pause:
 
@@ -182,7 +192,7 @@ At each pause:
    - If the user approves: record the approval in `SESSION_STATUS.md` and continue.
    - If the user is silent or unclear: wait — do NOT assume approval.
 
-NEVER start apply without the user's approval of the plan. The `fast` and `bugfix` tracks plan only a spec, so they pause once, after it. In `plan` mode, stop earlier only when an open question changes what the later phases would plan. After the approval, show the plan again when apply has to leave it, and set it back to pending before you change the plan; otherwise do not ask again.
+NEVER start apply without the user's approval of the plan. The `fast` and `bugfix` tracks plan only a spec, so they pause once, after it. In `plan` mode, stop earlier only when an open question changes what the later phases would plan. After the approval, show the plan again when apply has to leave it, and set the approval in `SESSION_STATUS.md` back to pending before you change the plan; otherwise do not ask again.
 
 ## Session Status (SESSION_STATUS.md) — MANDATORY
 
@@ -254,4 +264,4 @@ Phase state tracked in: openspec/changes/{change-name}/state.yaml
 Feature-route state tracked in: openspec/changes/{change-name}/feature.md (no state.yaml)
 Session state tracked in: SESSION_STATUS.md (repo root, archived with the change)
 Transitions validated by harness-workflow skill
-<!-- archon:generated sha256:fcc0dce02593786eda6fc46980c863a47c31446e6722f2e200517e32bb9e3a17 -->
+<!-- archon:generated sha256:371cb7f8542d6177aa23b0f92d0540b2af83a9c139984cdb10cc7a66a4412b62 -->

@@ -45,9 +45,12 @@ type Result struct {
 	SkillsDir      string
 	ExtractedCount int
 	ConfigPath     string
+	// AutonomyNotice announces the autonomy defaults when init brings them to the
+	// project; empty when there is nothing to announce.
+	AutonomyNotice string
 }
 
-func Run(opts Options) (*Result, error) {
+func Run(opts Options) (_ *Result, err error) {
 	if opts.HomeDir == "" {
 		return nil, fmt.Errorf("home directory is required")
 	}
@@ -76,6 +79,11 @@ func Run(opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	var notice string
+	if !HasAutonomyRules(templatePath) {
+		notice = AutonomyNotice(autonomy, false)
+	}
+	defer func() { err = KeepNotice(err, templatePath, notice) }()
 
 	// Ensure the agent directory exists. init no longer depends on the folder
 	// having been created beforehand — selecting an agent creates its folder.
@@ -166,6 +174,7 @@ func Run(opts Options) (*Result, error) {
 		SkillsDir:      globalSkillsDir,
 		ExtractedCount: len(extracted),
 		ConfigPath:     filepath.Join(opts.ProjectDir, ".archon", "config.yaml"),
+		AutonomyNotice: notice,
 	}, nil
 }
 

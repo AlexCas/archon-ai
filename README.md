@@ -276,7 +276,8 @@ archon config set autonomy.delivery commit
 ```
 
 The file must be committed for a restriction to reach other clones and cloud sessions: without
-it, the defaults apply.
+it, the defaults apply. Archon rejects a misspelled section or key instead of
+ignoring it.
 
 No value lets Archon merge. Projects created before this policy waited for you before every push:
 after `archon update` they push and open pull requests too, unless you set
