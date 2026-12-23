@@ -6,11 +6,8 @@ D3: high-risk large work stays on the [[odd-feature-route]] behind a high-tier
 `archon review`. Effective from sub-slice 4c; until 4c merges, rendered prose keeps
 sending high-risk work to SDD.
 
-Note: "Route by Size" was defined in the odd-execution delta but is absent from the
-current main spec (dropped when odd-agents was archived). It is therefore ADDED here, in
-full, with the D3 change applied, rather than MODIFIED.
 
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: Route by Size
 

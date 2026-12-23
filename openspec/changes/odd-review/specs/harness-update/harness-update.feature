@@ -2,7 +2,7 @@ Feature: Update preserves review config (odd-review delta)
   archon update keeps the optional review section.
 
   # Requirement: Skill refresh preserves user config and template
-  Scenario: Update refreshes skills without touching template or user config
+  Scenario: Update refreshes skills without touching user edits or config
     Given an initialized project with a customized "CLAUDE.md" and user config values
     When the user runs "archon update"
     Then the installed skills are refreshed from the embedded set

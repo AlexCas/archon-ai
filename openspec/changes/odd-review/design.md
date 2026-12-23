@@ -249,6 +249,12 @@ Focus lines: `M1` Focused (correctness, plus the categories assess reported); `R
 - **`skills/sdd-apply/SKILL.md:180`.** "after verify and judgment-day" becomes "after verify and the single judge review".
 - **Record guard (Req 15, MAY).** Add a `*/.archon/reviews/*` case to the existing `stateYAMLGuardScript`. A second Edit|Write script would break the single-handler assertion in `claude_hooks_test.go:131` and add an installed file. The script keeps its name, and its comment names both paths.
 
+**Implementation deviations (4c, recorded after apply):**
+
+- `summary` runs before the spec merge and the folder move, not after the move: both edits change the candidate, so a later summary would report every passing review as `burned`.
+- The Review bullet asks for `--tier high` when the leader classified the work as high-risk and assess reported less, so D3 holds even when the classifier sees nothing.
+- `prompt` takes its candidate and categories from the same recomputation as `status`.
+
 **Archived summary** (`review-summary.md`, counts only):
 ```
 # Review Summary

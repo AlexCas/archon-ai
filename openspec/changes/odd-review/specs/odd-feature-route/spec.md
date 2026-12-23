@@ -12,7 +12,8 @@ work, including high-risk work behind a high-tier review," in the Purpose paragr
 ### Requirement: Feature Route Review Gate
 
 After the last task and before Close, the leader MUST run `archon review assess --change
-{name}`. Passive tier needs no lenses. For medium or high it MUST run `archon review start`,
+{name}`. Passive tier needs no lenses. For medium or high it MUST run `archon review start`
+(requesting tier high when the work was classified high-risk and assess reported less),
 delegate each planned lens to `archon-verifier` (reason "Independent verifier"), record each
 lens's findings with `archon review record`, and read the verdict from `archon review
 verify`. On `fail` it MAY fix and run `archon review correct` once; on `escalated` it MUST
@@ -82,9 +83,10 @@ Main-spec updates touched by the behavior MUST be explicit `feature.md` tasks co
 before close. For tier medium or high, Close MUST require a passing, unburned verdict from
 `archon review verify`, or, when no candidate can be frozen (D14) or the review is
 escalated, the user's explicit decision after the review shown to them; authority MUST NOT
-be granted automatically. The last work-unit commit MUST write the output of `archon review
-summary --change {name}` into the folder (content defined by [[odd-review]] "Archived
-Review Summary"; the SDD-route equivalent is [[sdd-archive]] "Archived Review Summary
+be granted automatically. The leader MUST capture the output of `archon review summary
+--change {name}` before the archive edits any file, because those edits burn the verdict. The
+closing commit MUST hold only the archive: write that output to `review-summary.md` (content
+defined by [[odd-review]] "Archived Review Summary"; the SDD-route equivalent is [[sdd-archive]] "Archived Review Summary
 Step"), move `openspec/changes/{name}/`
 to `openspec/changes/archive/YYYY-MM-DD-{name}/` together with `SESSION_STATUS.md`, remove
 the root copy, and regenerate `openspec/map.md` so `archon map --check` passes.

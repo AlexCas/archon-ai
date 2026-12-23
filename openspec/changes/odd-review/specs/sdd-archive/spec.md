@@ -15,8 +15,9 @@ archived change folder. Existing requirements "Archive-Triggered Link Rewrite" a
 ### Requirement: Archived Review Summary Step
 
 When `sdd-archive` archives change `{c}`, it MUST run `archon review summary --change {c}`
-and write its output, unchanged, into the archived folder
-`openspec/changes/archive/YYYY-MM-DD-{c}/`. The summary content (counts only; candidate
+before the spec merge and the folder move, because both change the reviewed candidate and
+would burn a passing verdict. It MUST write that output, unchanged, to `review-summary.md` in
+the archived folder `openspec/changes/archive/YYYY-MM-DD-{c}/`. The summary content (counts only; candidate
 `none` under D14; verdict `none` when no review record exists) is defined by [[odd-review]]
 "Archived Review Summary"; this requirement owns only where and when it is written. The
 summary MUST be part of the archive commit, staged before the PR is opened (single-PR

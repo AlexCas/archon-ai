@@ -7,19 +7,17 @@ preserves the optional `review:` section (D8).
 
 ## MODIFIED Requirements
 
-### Requirement: Skill refresh preserves user config and template
+### Requirement: Skill refresh preserves user config
 
-`archon update` MUST refresh installed skills from the embedded set. It MUST NOT modify
-the orchestrator template (`CLAUDE.md`/`AGENTS.md`). It MUST preserve `models`,
+`archon update` MUST refresh installed skills from the embedded set. It MUST preserve `models`,
 `playwright`, `mutation_testing`, `judge`, `review`, `created_at`, and `agent` in
 `.archon/config.yaml`; it MAY update only `harness_version`, `skill_count`, and
 `skill_inventory`. An absent `review` section MUST stay absent.
-(Previously: `review` was not in the preserved list.)
 
-#### Scenario: Update refreshes skills without touching template or user config
+#### Scenario: Update refreshes skills without touching user edits or config
 
 ```gherkin
-Scenario: Update refreshes skills without touching template or user config
+Scenario: Update refreshes skills without touching user edits or config
   Given an initialized project with a customized "CLAUDE.md" and user config values
   When the user runs "archon update"
   Then the installed skills are refreshed from the embedded set
