@@ -72,6 +72,11 @@ func Run(opts Options) (*Result, error) {
 		}
 	}
 
+	autonomy, err := existingAutonomy(opts.ProjectDir)
+	if err != nil {
+		return nil, err
+	}
+
 	// Ensure the agent directory exists. init no longer depends on the folder
 	// having been created beforehand — selecting an agent creates its folder.
 	if err := ensureAgentDir(opts.ProjectDir, agentName); err != nil {
@@ -88,6 +93,7 @@ func Run(opts Options) (*Result, error) {
 
 	cfg := buildConfig(agentName, extracted, res.Inventory, opts.ModelDefault, opts.ModelLeader, opts.ModelPhases, opts.ModelRoles, opts.Playwright, opts.Security)
 	cfg.HomeDir = opts.ProjectDir
+	cfg.Autonomy = autonomy
 	if err := cfg.Save(); err != nil {
 		return nil, fmt.Errorf("save config: %w", err)
 	}
@@ -289,6 +295,21 @@ func buildConfig(agentName string, extracted []string, inventory []config.SkillI
 		},
 		SkillInventory: inventory,
 	}
+}
+
+// existingAutonomy returns the autonomy section of a project that is initialized
+// again. Dropping it would silently loosen a restriction the user chose, so a
+// config that cannot be read is an error instead of a fresh start.
+func existingAutonomy(projectDir string) (config.Autonomy, error) {
+	var old config.Config
+	err := old.Load(os.DirFS(projectDir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return config.Autonomy{}, nil
+	}
+	if err != nil {
+		return config.Autonomy{}, fmt.Errorf("existing .archon/config.yaml: %w (fix it or remove it, then run init again)", err)
+	}
+	return old.Autonomy, nil
 }
 
 func buildRollbackManifest(cfg *config.Config, extracted []string, globalDir, projectDir string) *config.RollbackManifest {

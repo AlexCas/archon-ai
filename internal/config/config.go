@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -43,6 +45,59 @@ type Security struct {
 	Profile string `yaml:"profile,omitempty"` // "cli" | "web"
 }
 
+// Autonomy sets how far the leader goes without asking. It can only choose among
+// steps that can be undone: merging, releasing, deleting and changing permissions
+// always need the user, so no value here grants them.
+type Autonomy struct {
+	Delivery    string `yaml:"delivery,omitempty"`     // "pr" (default) | "push" | "commit"
+	SDDApproval string `yaml:"sdd_approval,omitempty"` // "plan" (default) | "phase"
+}
+
+// autonomyKeys lists the YAML keys of Autonomy; a new field needs its key here.
+var autonomyKeys = []string{"delivery", "sdd_approval"}
+
+// UnmarshalYAML rejects unknown keys: a typo such as "delivry: commit" would
+// otherwise turn the restriction the user wrote into the default.
+func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: autonomy must be a mapping", n.Line)
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if k := n.Content[i]; !slices.Contains(autonomyKeys, k.Value) {
+			return fmt.Errorf("line %d: unknown key %q in autonomy (supported: %s)", k.Line, k.Value, strings.Join(autonomyKeys, ", "))
+		}
+	}
+	type plain Autonomy
+	return n.Decode((*plain)(a))
+}
+
+// DeliveryModes and SDDApprovalModes list the valid values, default first and
+// most cautious last.
+var (
+	DeliveryModes    = []string{"pr", "push", "commit"}
+	SDDApprovalModes = []string{"plan", "phase"}
+)
+
+// EffectiveDelivery returns the mode in force: the default when unset, the most
+// cautious one when the value is unknown.
+func (a Autonomy) EffectiveDelivery() string { return effectiveMode(a.Delivery, DeliveryModes) }
+
+// EffectiveSDDApproval returns "plan" when unset and "phase" when the value is
+// unknown.
+func (a Autonomy) EffectiveSDDApproval() string {
+	return effectiveMode(a.SDDApproval, SDDApprovalModes)
+}
+
+func effectiveMode(v string, modes []string) string {
+	switch {
+	case v == "":
+		return modes[0]
+	case slices.Contains(modes, v):
+		return v
+	}
+	return modes[len(modes)-1]
+}
+
 type SkillInventory struct {
 	Name    string `yaml:"name"`
 	Version string `yaml:"version"`
@@ -58,6 +113,7 @@ type Config struct {
 	Judge           Judge           `yaml:"judge"`
 	Playwright      Playwright      `yaml:"playwright"`
 	Security        Security        `yaml:"security"`
+	Autonomy        Autonomy        `yaml:"autonomy,omitempty"`
 	Models          ModelConfig     `yaml:"models,omitempty"`
 	// Review is the additive ODD review section. It is kept as a raw node so
 	// config load/save round-trips it verbatim; internal/review validates it.
@@ -117,6 +173,7 @@ func (c *Config) Clone() *Config {
 		Judge:           c.Judge,
 		Playwright:      c.Playwright,
 		Security:        c.Security,
+		Autonomy:        c.Autonomy,
 		Models:          ModelConfig{Default: c.Models.Default, Leader: c.Models.Leader, Phases: make(map[string]ModelRef, len(c.Models.Phases))},
 		SkillInventory:  make([]SkillInventory, len(c.SkillInventory)),
 	}

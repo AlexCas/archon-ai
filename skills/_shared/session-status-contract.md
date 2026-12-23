@@ -56,7 +56,7 @@ Write Markdown with this exact top-level structure:
 - **Next recommended**: <phase or action>
 
 ## Preflight
-- Execution mode: <interactive | auto>
+- Plan approval: <plan | phase>, <pending | approved ISO 8601 UTC>
 - Artifact store: openspec
 - Chained PR strategy: <ask-always | single-pr-default | force-chained | auto-forecast>
 - Review budget: <N> lines

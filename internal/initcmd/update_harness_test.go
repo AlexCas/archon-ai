@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/archon-ai/archon/internal/config"
 )
 
 // harnessProject initializes a project for agentName with a default model, so
@@ -289,5 +291,31 @@ func TestUpdate_AgentOverrideLeavesHarnessFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(projectDir, "AGENTS.md")); err == nil {
 		t.Error("AGENTS.md must not be created")
+	}
+}
+
+func TestUpdate_AnnouncesAutomaticDelivery(t *testing.T) {
+	home, project := harnessProject(t, "claude")
+	path := filepath.Join(project, "CLAUDE.md")
+	stale := func() { writeFile(t, path, appendTemplateMarker("old rules\n")) }
+
+	stale()
+	if res := runUpdate(t, home, project, nil); !res.DeliveryNotice {
+		t.Error("new rules without an autonomy choice were not announced")
+	}
+	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+		t.Error("announced again with nothing refreshed")
+	}
+	cfg := &config.Config{HomeDir: project}
+	if err := cfg.Load(os.DirFS(project)); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Autonomy.Delivery = "commit"
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	stale()
+	if res := runUpdate(t, home, project, nil); res.DeliveryNotice {
+		t.Error("announced although the user already chose")
 	}
 }

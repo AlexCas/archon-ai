@@ -34,7 +34,7 @@ It does NOT apply to:
 The following MUST NEVER be trimmed, shortened, or paraphrased. Each item must
 appear complete and verbatim when shown to the user:
 
-1. The Human Review Gate question (SDD route only), quoted verbatim: `¿Quieres ajustar algo en esta fase antes de continuar?`
+1. The Human Review Gate question (SDD route only), quoted verbatim: `¿Apruebas este plan o quieres ajustar algo?` for the plan, or `¿Quieres ajustar algo en esta fase antes de continuar?` when `autonomy.sdd_approval` is `phase`.
 2. Decision tables shown to the user (e.g., the preflight deviation options on the SDD route).
 3. Risks and open-question lists from any SDD phase.
 4. Substantive content of SDD artifacts shown to the user (proposal, spec, design, tasks).
@@ -45,7 +45,7 @@ On any conflict between conciseness and the items below, these win:
 
 - Leader Persona language rule (reply in the user's language; neutral/professional Spanish).
 - Leader Persona warm and direct tone.
-- Human Review Gate SHOW+ASK contract (SDD route only; pause, show results, ask before proceeding).
+- Human Review Gate SHOW+ASK contract (SDD route only; show the plan and ask before apply).
 - Vague Request Guard (SDD route; stop and ask clarifying questions on underspecified requests).
 - Commit Attribution rule (no co-author or tool attribution in commits).
 
@@ -77,13 +77,13 @@ After:
 3 tasks remain: T-4, T-5, T-6. Want me to continue?
 ```
 
-### Phase-end reply retaining the verbatim gate
+### Plan reply retaining the verbatim gate
 
 ```text
-Spec phase complete. 6 requirements added, no capability spec modified.
+Plan ready: 6 requirements added, 4 tasks, one pull request.
 
 Risks:
 - T-3 CLAUDE.md edit may overshoot the anchor (mitigated by V-6 check).
 
-¿Quieres ajustar algo en esta fase antes de continuar?
+¿Apruebas este plan o quieres ajustar algo?
 ```

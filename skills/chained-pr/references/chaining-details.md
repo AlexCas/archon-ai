@@ -33,12 +33,12 @@ Steps:
 2. Open the tracker PR to `main`; mark it draft/no-merge.
 3. Create PR #1 from a child branch and target it to the tracker branch.
 4. Create each later child branch from the previous PR branch and target it to that parent branch.
-5. Merge/integrate children in order into the tracker branch.
+5. The user merges the children in order into the tracker branch.
 6. After the last child merges, run the integrated judge on the tracker branch; it
    must pass before archive or tracker merge (gate for both).
 7. Stage the archive commit on the tracker branch (spec merge, folder move,
    `archon map` — halt on `archon map --check` failure, `SESSION_STATUS.md` move —
-   one commit), THEN merge the tracker PR to `main`. Archive lives inside the
+   one commit), THEN the user merges the tracker PR to `main`. Archive lives inside the
    tracker PR, not a child PR.
 
 ## Stacked PRs to Main

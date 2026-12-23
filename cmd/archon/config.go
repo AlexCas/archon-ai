@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +25,16 @@ func newConfigCmd(stdout, stderr io.Writer) *cobra.Command {
 		newConfigGetCmd(stdout, stderr),
 		newConfigListCmd(stdout, stderr),
 	)
+	// The root command silences errors; an exitError is printed.
+	for _, sub := range cmd.Commands() {
+		run := sub.RunE
+		sub.RunE = func(cmd *cobra.Command, args []string) error {
+			if err := run(cmd, args); err != nil {
+				return &exitError{Code: 1, Err: err}
+			}
+			return nil
+		}
+	}
 
 	return cmd
 }
@@ -216,6 +227,12 @@ func parseBool(key, value string) (bool, error) {
 	return b, nil
 }
 
+const supportedConfigKeys = "models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile, autonomy.delivery, autonomy.sdd_approval"
+
+func unknownKeyErr(key string) error {
+	return fmt.Errorf("unknown config key %q (supported: %s)", key, supportedConfigKeys)
+}
+
 func setConfigValue(cfg *config.Config, key, value string) error {
 	switch key {
 	case "models.default":
@@ -267,6 +284,18 @@ func setConfigValue(cfg *config.Config, key, value string) error {
 		}
 		cfg.Security.Profile = value
 		return nil
+	case "autonomy.delivery":
+		if !slices.Contains(config.DeliveryModes, value) {
+			return fmt.Errorf("invalid value %q for %s (supported: %s)", value, key, strings.Join(config.DeliveryModes, ", "))
+		}
+		cfg.Autonomy.Delivery = value
+		return nil
+	case "autonomy.sdd_approval":
+		if !slices.Contains(config.SDDApprovalModes, value) {
+			return fmt.Errorf("invalid value %q for %s (supported: %s)", value, key, strings.Join(config.SDDApprovalModes, ", "))
+		}
+		cfg.Autonomy.SDDApproval = value
+		return nil
 	default:
 		if role, isURL, ok, err := roleKey(key); ok {
 			if err != nil {
@@ -313,7 +342,7 @@ func setConfigValue(cfg *config.Config, key, value string) error {
 			cfg.Models.Phases[phase] = ref
 			return nil
 		}
-		return fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
+		return unknownKeyErr(key)
 	}
 }
 
@@ -339,6 +368,10 @@ func getConfigValue(cfg *config.Config, key string) (string, error) {
 		return strconv.FormatBool(cfg.Security.Enabled), nil
 	case "security.profile":
 		return cfg.Security.Profile, nil
+	case "autonomy.delivery":
+		return cfg.Autonomy.EffectiveDelivery(), nil
+	case "autonomy.sdd_approval":
+		return cfg.Autonomy.EffectiveSDDApproval(), nil
 	default:
 		if role, isURL, ok, err := roleKey(key); ok {
 			if err != nil {
@@ -363,6 +396,6 @@ func getConfigValue(cfg *config.Config, key string) (string, error) {
 			}
 			return cfg.Models.Phases[phase].FullID(), nil
 		}
-		return "", fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile)", key)
+		return "", unknownKeyErr(key)
 	}
 }

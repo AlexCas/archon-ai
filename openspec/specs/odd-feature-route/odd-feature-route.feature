@@ -100,10 +100,11 @@ Feature: ODD feature route
     Then the 800-line review budget deviation is surfaced as before
 
   @security
-  Scenario: Delivery waits for the user
-    Given all feature-route tasks are committed on the feature branch
-    When the user has not decided on delivery
-    Then the leader MUST NOT push, open a PR, or merge
+  Scenario: Delivery follows the autonomy policy
+    Given the closing commit is on the feature branch and the review passed
+    When autonomy.delivery is absent or "pr"
+    Then the leader pushes the branch and opens one pull request
+    And it MUST NOT merge
 
   @happy
   Scenario: Resume continues the next unfinished task

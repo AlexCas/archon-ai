@@ -42,9 +42,9 @@ Scenario: Change request is authorized
 
 ### Requirement: Ask Only for Genuine Decisions
 
-The leader MUST ask the user only for genuine decisions: scope, irreversible/destructive
-actions, security/permission, or delivery (branch, PR, push). It MUST NOT ask for
-confirmation of routine, reversible steps it is already authorized to take.
+The leader MUST ask the user only for the decisions listed by "Autonomy Policy" below. It
+MUST NOT ask for confirmation of routine, reversible steps it is already authorized to take,
+including creating a branch, committing, and delivering as `autonomy.delivery` allows.
 
 #### Scenario: Destructive action requires a decision
 
@@ -65,6 +65,75 @@ Scenario: Routine step is not asked
   Given an authorized small edit
   When the leader runs the existing test suite
   Then it does not ask the user for permission to run it
+```
+
+### Requirement: Autonomy Policy
+
+Every authorized change MUST run from the request to delivery without asking for permission,
+on every route. Only these decisions pause it, and they are always the user's: scope or an
+ambiguity that changes the result; merge, release, tag, publish or deploy; deletion outside
+the change, rewriting pushed history or any other step that cannot be undone; permissions,
+credentials and security settings, including the `autonomy` section; a review that is
+`escalated` or has `candidate: none`, or a judge that used its retries; and, on the SDD route,
+the approvals set by `autonomy.sdd_approval`, a vague request, a preflight deviation in `phase` mode
+and whether an unidentified project is web. So do outgoing commits that hold credentials,
+private data or work that is not part of the change: the leader MUST read them before a push.
+
+`autonomy.delivery` in `.archon/config.yaml` MUST be read as `pr` when absent or empty (push the work
+branch and open the pull request), `push` (push and stop) or `commit` (stop at local
+commits); any other value, an unknown key in the section or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
+default branch or a force-push. Delivery MUST wait for the tests and the review the route
+requires, or for the user's decision to go on without them, and MUST commit only the files of
+the change. What the user says in the conversation wins over the config. The leader MUST end
+with one report: what changed, why, how it was tested, what was not, and the pull request.
+
+`archon config set` MUST reject an unsupported value for `autonomy.delivery` and
+`autonomy.sdd_approval`; `archon config get` MUST print the value in force; `archon update`
+and a repeated `archon init` MUST keep the section as it is, and absent when it is absent. An
+unknown key in the section MUST be an error, never ignored. When the push works and the pull
+request cannot be opened, the leader MUST report both facts. `archon update` MUST announce the
+automatic delivery when it refreshes the orchestrator file and the user has not chosen a mode.
+
+#### Scenario: Reviewed work is delivered without asking
+
+```gherkin
+@happy
+Scenario: Reviewed work is delivered without asking
+  Given an authorized change with passing tests and a passing review
+  And .archon/config.yaml has no autonomy section
+  When the leader reaches delivery
+  Then it pushes the work branch and opens one pull request without asking
+  And it reports what changed, why and how it was tested
+```
+
+#### Scenario: Merge always waits for the user
+
+```gherkin
+@security
+Scenario: Merge always waits for the user
+  Given an open pull request with green checks and any value of autonomy.delivery
+  When the user has not asked for the merge
+  Then the leader MUST NOT merge it
+```
+
+#### Scenario: Unknown delivery value is the most cautious one
+
+```gherkin
+@security @edge
+Scenario: Unknown delivery value is the most cautious one
+  Given .archon/config.yaml sets autonomy.delivery to "merge"
+  When the effective delivery mode is read
+  Then it is "commit"
+```
+
+#### Scenario: Second review failure pauses the work
+
+```gherkin
+@error
+Scenario: Second review failure pauses the work
+  Given a review that failed again after its one correction
+  When the leader reads the escalated verdict
+  Then it reports "Needs your decision" and does not deliver
 ```
 
 ### Requirement: Size Classification by Understanding, Risk and Resumability
