@@ -50,7 +50,7 @@ type Result struct {
 	AutonomyNotice string
 }
 
-func Run(opts Options) (*Result, error) {
+func Run(opts Options) (_ *Result, err error) {
 	if opts.HomeDir == "" {
 		return nil, fmt.Errorf("home directory is required")
 	}
@@ -83,6 +83,7 @@ func Run(opts Options) (*Result, error) {
 	if !HasAutonomyRules(templatePath) {
 		notice = AutonomyNotice(autonomy, false)
 	}
+	defer func() { err = KeepNotice(err, templatePath, notice) }()
 
 	// Ensure the agent directory exists. init no longer depends on the folder
 	// having been created beforehand — selecting an agent creates its folder.

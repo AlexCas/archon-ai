@@ -1,7 +1,7 @@
 package initcmd
 
 import (
-	"bytes"
+	"fmt"
 	"os"
 	"strings"
 
@@ -13,7 +13,17 @@ import (
 // the policy for the first time needs the notice.
 func HasAutonomyRules(path string) bool {
 	b, err := os.ReadFile(path)
-	return err == nil && bytes.Contains(b, []byte("\n## Autonomy\n"))
+	// The heading is the one in templates.go.
+	return err == nil && strings.Contains(normalizeNewlines(string(b)), "\n## Autonomy\n")
+}
+
+// KeepNotice adds notice to err when the rules already reached the file at path:
+// the next run finds them there and would not announce them.
+func KeepNotice(err error, path, notice string) error {
+	if err == nil || notice == "" || !HasAutonomyRules(path) {
+		return err
+	}
+	return fmt.Errorf("%w\n\n%s", err, notice)
 }
 
 // AutonomyNotice tells the user what the rules do without asking, for each

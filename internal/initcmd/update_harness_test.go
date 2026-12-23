@@ -346,3 +346,37 @@ func TestAutonomyNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdate_FailureAfterTheRulesStillAnnounces(t *testing.T) {
+	home, project := harnessProject(t, "claude")
+	writeFile(t, filepath.Join(project, "CLAUDE.md"), appendTemplateMarker("old rules\n"))
+	// Saving the config is the last step; a directory in its place makes it fail.
+	if err := os.Mkdir(filepath.Join(project, ".archon", "config.yaml.tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Update(UpdateOptions{HomeDir: home, ProjectDir: project, EmbeddedFS: updateEmbeddedFS()})
+	if err == nil || !strings.Contains(err.Error(), "autonomy.delivery commit") {
+		t.Errorf("the notice was lost: %v", err)
+	}
+}
+
+func TestHasAutonomyRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "CLAUDE.md")
+	if HasAutonomyRules(path) {
+		t.Error("a missing file has no rules")
+	}
+	for content, want := range map[string]bool{
+		"# A\n\n## Autonomy\n\nx\n": true, "# A\r\n\r\n## Autonomy\r\n\r\nx\r\n": true, "# A\n\nsee Autonomy\n": false,
+	} {
+		writeFile(t, path, content)
+		if HasAutonomyRules(path) != want {
+			t.Errorf("%q: want %v", content, want)
+		}
+	}
+	for _, h := range oddHarnesses {
+		writeFile(t, path, oddRender(t, h))
+		if !HasAutonomyRules(path) {
+			t.Errorf("%s: the rendered rules are not recognized", h.name)
+		}
+	}
+}

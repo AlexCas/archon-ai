@@ -85,16 +85,18 @@ branch and open the pull request), `push` (push and stop) or `commit` (stop at l
 commits); any other value, a misspelled section name, an unknown key in the section or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
 default branch or a force-push. Delivery MUST wait for the tests and the review the route
 requires, or for the user's decision to go on without them, and MUST commit only the files of
-the change. What the user says in the conversation wins over the config. A session that finds
-no `SESSION_STATUS.md` and an archive commit that the remote or a pull request lacks MUST
-continue at delivery on every route, and only mention it when the request is read-only. The leader MUST end
+the change. What the user says in the conversation wins over the config. On every
+route, a request to continue earlier work that finds no `SESSION_STATUS.md` and an archive commit
+that the remote or a pull request lacks MUST continue at delivery, unless a pull request of the
+branch was merged or closed, the default branch holds the archived folder, or the change document
+says to keep the work local. Any other request MUST NOT deliver that earlier work, only mention it. The leader MUST end
 with one report: what changed, why, how it was tested, what was not, and the pull request.
 
 `archon config set` MUST reject an unsupported value for `autonomy.delivery` and
 `autonomy.sdd_approval`; `archon config get` MUST print the value in force; `archon update`
 and a repeated `archon init` MUST keep the section as it is, and absent when it is absent. An
-unknown key in the section, a top-level key that is a near miss of `autonomy`, and one of its
-keys written at the top level MUST be errors, never ignored. A save from `archon tui` MUST keep the
+unknown key in the section, a top-level key that is a near miss of `autonomy` or starts with it, and one of its
+keys, or a near miss of one, at the top level MUST be errors, never ignored. A save from `archon tui` MUST keep the
 section that is on disk and MUST NOT replace a file it cannot read. When the push works and the pull
 request cannot be opened, the leader MUST report both facts. `archon init`, `archon update`
 and `archon tui` MUST announce the automatic delivery and the single plan approval when they bring this policy
@@ -149,7 +151,7 @@ Scenario: Misspelled section is an error
 @edge
 Scenario: Interrupted delivery resumes
   Given a work branch with an archive commit that was never pushed
-  When a new session starts an authorized change without SESSION_STATUS.md
+  When the user asks a new session to continue it and there is no SESSION_STATUS.md
   Then the leader continues at delivery as autonomy.delivery says
 ```
 

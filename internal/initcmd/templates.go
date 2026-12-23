@@ -93,7 +93,7 @@ Rules for every delivery:
 - In §pr§ mode, use an open pull request for the branch instead of opening another; if the push works and the pull request cannot be opened, report the pushed branch and the missing pull request.
 - What the user says in the conversation wins over the config.
 
-**Interrupted delivery.** On every route, when a session starts without §SESSION_STATUS.md§, check whether the current work branch holds an archive commit that its remote or a pull request lacks; if so, continue at Delivery. When the request is read-only, only mention it.
+**Interrupted delivery.** On every route, when the user asks to continue earlier work and there is no §SESSION_STATUS.md§, check whether the current work branch holds an archive commit that its remote or a pull request lacks; if so, continue at Delivery. It is not interrupted when a pull request of the branch was merged or closed, when the default branch already holds the archived folder, or when the change document says to keep the work local; write it there when the user asks for that. When the request is about something else, only mention it.
 
 **Report.** Finish with one message: what changed, why, how it was tested, what was not tested, and the link to the pull request. Do not ask for confirmation along the way.
 

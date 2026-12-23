@@ -174,7 +174,7 @@ Feature: ODD routing front door
   @edge
   Scenario: Interrupted delivery resumes
     Given a work branch with an archive commit that was never pushed
-    When a new session starts an authorized change without SESSION_STATUS.md
+    When the user asks a new session to continue it and there is no SESSION_STATUS.md
     Then the leader continues at delivery as autonomy.delivery says
 
   @error

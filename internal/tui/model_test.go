@@ -13,6 +13,7 @@ import (
 	"github.com/archon-ai/archon/internal/initcmd"
 	"github.com/archon-ai/archon/internal/opencode"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestNewModel(t *testing.T) {
@@ -940,5 +941,40 @@ func TestSaveConfig_AnnouncesNewRulesOnce(t *testing.T) {
 	}
 	if msg, _ := m.saveConfig()().(string); msg != "✓ Configuration saved" {
 		t.Errorf("second save: %q", msg)
+	}
+}
+
+func TestSaveConfig_FailureAfterTheRulesStillAnnounces(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte("{broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	if err, ok := m.saveConfig()().(error); !ok || !strings.Contains(err.Error(), "autonomy.delivery commit") {
+		t.Errorf("the notice was lost: %v", err)
+	}
+}
+
+func TestAgentInit_AnnouncesAndFitsTheScreen(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	m := NewModel(&config.Config{HomeDir: dir, Agent: "claude"}, dir)
+	sized, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	m = sized.(Model)
+
+	next, _ := m.Update(m.runAgentInit("claude", false)())
+	view := next.(Model).View()
+	if !strings.Contains(view, "autonomy.delivery") || !strings.Contains(view, "merging stays with") {
+		t.Errorf("no notice after init:\n%s", view)
+	}
+	if h := lipgloss.Height(view); h > 30 {
+		t.Errorf("the notice makes the view %d lines high:\n%s", h, view)
+	}
+	if w := lipgloss.Width(view); w > 80 {
+		t.Errorf("the view is %d columns wide", w)
 	}
 }

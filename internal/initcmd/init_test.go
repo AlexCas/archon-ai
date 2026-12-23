@@ -762,3 +762,26 @@ func TestRun_ClaudeWorkersBlockAndFiles(t *testing.T) {
 		t.Errorf("worker file missing: %v", err)
 	}
 }
+
+// Once the rules are in the file the notice is not repeated, so a run that fails
+// after writing them has to carry it in the error.
+func TestRun_FailureAfterTheRulesStillAnnounces(t *testing.T) {
+	projectDir := t.TempDir()
+	settings := filepath.Join(projectDir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte("{broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Run(Options{
+		HomeDir: t.TempDir(), ProjectDir: projectDir,
+		EmbeddedFS: fstest.MapFS{"sdd-init/SKILL.md": {Data: []byte("---\nname: sdd-init\n---\n# Init")}},
+	})
+	if err == nil || !HasAutonomyRules(filepath.Join(projectDir, "CLAUDE.md")) {
+		t.Fatalf("the case needs a failure after the rules were written: %v", err)
+	}
+	if !strings.Contains(err.Error(), "autonomy.delivery commit") {
+		t.Errorf("the notice was lost: %v", err)
+	}
+}

@@ -25,8 +25,9 @@ func newConfigCmd(stdout, stderr io.Writer) *cobra.Command {
 		newConfigGetCmd(stdout, stderr),
 		newConfigListCmd(stdout, stderr),
 	)
-	// The root command silences errors; an exitError is printed.
-	printed := func(run func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
+	// The root command silences errors; an exitError is printed. Every subcommand
+	// above sets Args and RunE.
+	asExitError := func(run func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			if err := run(cmd, args); err != nil {
 				return &exitError{Code: 1, Err: err}
@@ -35,7 +36,7 @@ func newConfigCmd(stdout, stderr io.Writer) *cobra.Command {
 		}
 	}
 	for _, sub := range cmd.Commands() {
-		sub.Args, sub.RunE = printed(sub.Args), printed(sub.RunE)
+		sub.Args, sub.RunE = asExitError(sub.Args), asExitError(sub.RunE)
 	}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &exitError{Code: 1, Err: err} })
 

@@ -500,9 +500,11 @@ func TestAutonomySection(t *testing.T) {
 			"report the pushed branch and the missing pull request",
 		}},
 		{"InterruptedDelivery", []string{
-			"On every route, when a session starts without `SESSION_STATUS.md`",
+			"On every route, when the user asks to continue earlier work and there is no `SESSION_STATUS.md`",
 			"archive commit that its remote or a pull request lacks",
 			"continue at Delivery",
+			"It is not interrupted when a pull request of the branch was merged or closed, when the default branch already holds the archived folder, or when the change document says to keep the work local",
+			"When the request is about something else, only mention it",
 		}},
 		{"UserWordsWin", []string{"What the user says in the conversation wins over the config"}},
 		{"ReportOnce", []string{"what changed, why, how it was tested"}},

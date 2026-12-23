@@ -92,10 +92,19 @@ func TestAutonomyRejectsMisplacedSection(t *testing.T) {
 		"autonomía":    "autonomía: {delivery: commit}",
 		"delivery":     "delivery: commit",
 		"SDD_approval": "SDD_approval: phase",
+		"delivry":      "delivry: commit",
+		"sdd-approval": "sdd-approval: phase",
+
+		"autonomy.delivery": "autonomy.delivery: commit",
+		"autonomy_policy":   "autonomy_policy: {delivery: commit}",
 	} {
 		if err := load(bad); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "autonomy") {
 			t.Errorf("%s accepted: %v", bad, err)
 		}
+	}
+	// The message points at the key, not at its value.
+	if err := load("Autonomy:\n  delivery: commit"); err == nil || !strings.Contains(err.Error(), "line 2:") {
+		t.Errorf("wrong line: %v", err)
 	}
 	for _, ok := range []string{"", "team: core", "automation: {on: true}", "autonomy: {delivery: push}"} {
 		if err := load(ok); err != nil {

@@ -54,6 +54,8 @@ type Autonomy struct {
 }
 
 // autonomyKeys lists the YAML keys of Autonomy; a new field needs its key here.
+// checkAutonomyName also rejects them, and names close to them, at the top level,
+// so a key cannot resemble the name of another section.
 var autonomyKeys = []string{"delivery", "sdd_approval"}
 
 // UnmarshalYAML rejects unknown keys: a typo such as "delivry: commit" would
@@ -73,19 +75,29 @@ func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
 
 // checkAutonomyName rejects top-level keys that look like a misspelled or
 // misplaced autonomy section. YAML ignores unknown keys, so a restriction under
-// "Autonomy:" would otherwise read as the default.
+// "Autonomy:" or "autonomy.delivery:" would otherwise read as the default.
 func checkAutonomyName(data []byte) error {
-	var top map[string]yaml.Node
-	if err := yaml.Unmarshal(data, &top); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	for k, v := range top {
-		name := strings.ToLower(k)
-		switch {
-		case slices.Contains(autonomyKeys, name):
-			return fmt.Errorf("line %d: %q belongs inside the autonomy section, as %q", v.Line, k, name)
-		case k != "autonomy" && editDistance(name, "autonomy") <= 2:
-			return fmt.Errorf("line %d: unknown section %q; did you mean \"autonomy\"?", v.Line, k)
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil
+	}
+	top := doc.Content[0].Content
+	for i := 0; i < len(top); i += 2 {
+		k := top[i]
+		if k.Value == "autonomy" {
+			continue
+		}
+		name := strings.ToLower(k.Value)
+		if strings.HasPrefix(name, "autonomy") || editDistance(name, "autonomy") <= 2 {
+			return fmt.Errorf("line %d: unknown section %q; did you mean \"autonomy\"?", k.Line, k.Value)
+		}
+		for _, key := range autonomyKeys {
+			if editDistance(name, key) <= 2 {
+				return fmt.Errorf("line %d: unknown section %q; %s belongs inside the autonomy section", k.Line, k.Value, key)
+			}
 		}
 	}
 	return nil

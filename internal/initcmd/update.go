@@ -67,7 +67,7 @@ type UpdateResult struct {
 // unless Template is set. It never resets user config. It preserves models,
 // playwright, mutation_testing, judge, created_at, and agent; only
 // harness_version, skill_count, and skill_inventory may change.
-func Update(opts UpdateOptions) (*UpdateResult, error) {
+func Update(opts UpdateOptions) (_ *UpdateResult, err error) {
 	if opts.HomeDir == "" {
 		return nil, fmt.Errorf("home directory is required")
 	}
@@ -141,6 +141,7 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 	templatePath := templateFilePath(opts.ProjectDir, agentName)
 	if slices.Contains(result.HarnessFiles, filepath.Base(templatePath)) && !HasAutonomyRules(templatePath) {
 		result.AutonomyNotice = AutonomyNotice(cfg.Autonomy, opts.Check)
+		defer func() { err = KeepNotice(err, templatePath, result.AutonomyNotice) }()
 	}
 
 	// Scenario: "No gaps reports already up to date" — nothing to do, write nothing.
