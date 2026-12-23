@@ -73,7 +73,7 @@ go install github.com/archon-ai/archon/cmd/archon@latest
 | Command | Purpose |
 |---------|---------|
 | `archon init` | Scaffold SDD skills, orchestrator instructions, and config in the current project |
-| `archon update` | Refresh installed skills from the embedded set without touching your config or orchestrator file |
+| `archon update` | Refresh installed skills and generated project files, keeping your config and edits |
 | `archon status` | Show current harness status (agent, version, skills) |
 | `archon tui` | Interactive terminal UI for configuration |
 | `archon config` | Get/set/list config values (`archon config set`, `get`, `list`) |
@@ -108,19 +108,29 @@ archon init --model claude-sonnet-4-6  # Default AI model for all SDD phases
 > Prefer the interactive route? `archon tui` exposes all of these settings
 > (and can run `init` for you) — see below.
 
-### `update` — Refresh Skills
+### `update` — Refresh Skills and Project Files
 
 ```bash
 archon update
 ```
 
 Upgrades the installed skills to the version embedded in your current `archon` binary,
-**without** rewriting `CLAUDE.md`/`AGENTS.md` or resetting your config. It compares the
+**without** resetting your config. It compares the
 embedded skills against what's installed and classifies each as **added**, **changed**,
 or **orphaned** (installed but no longer shipped). Your `models`, `playwright`,
 `mutation_testing`, `judge`, `created_at`, and `agent` settings are preserved — only
 `harness_version`, `skill_count`, and `skill_inventory` are updated. When there's no
 gap, it reports "already up to date" and writes nothing.
+
+It also refreshes the files archon generates in the project:
+
+- **`CLAUDE.md`/`AGENTS.md`**, only if you have not edited it. The file ends with an
+  `archon:generated` marker that detects edits. An edited file, or one written before the
+  marker existed, is kept and reported; `--template` replaces it after saving a backup.
+- **Claude**: `.claude/agents/archon-*.md` and `.claude/hooks/archon/` are rewritten, and the
+  hooks are merged into `.claude/settings.json`. Your own agents and settings are kept.
+- **OpenCode**: `.opencode/archon/*.md` is rewritten, and archon agents missing from
+  `opencode.json` are added. Existing entries are never changed.
 
 > **Machine-wide scope:** skills live in a shared directory
 > (`~/.config/opencode/skills/`) that projects symlink into. Refreshing it affects
@@ -130,7 +140,8 @@ gap, it reports "already up to date" and writes nothing.
 **Flags:**
 
 ```bash
-archon update --check    # Report the diff (added/changed/orphaned) without writing anything
+archon update --check    # Report what would change without writing anything
+archon update --template # Replace CLAUDE.md/AGENTS.md even if edited (saves a backup)
 archon update --prune    # Also remove orphaned skills (kept by default)
 archon update --agent claude  # Override the agent recorded in config
 ```

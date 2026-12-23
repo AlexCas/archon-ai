@@ -23,7 +23,10 @@ type UpdateOptions struct {
 	Check bool
 	// Prune removes orphaned skills (installed but no longer embedded) from the
 	// machine-wide global dir and the project link.
-	Prune      bool
+	Prune bool
+	// Template replaces the orchestrator file even when it was customized or
+	// predates the generated marker, after saving a backup next to it.
+	Template   bool
 	EmbeddedFS fs.FS
 }
 
@@ -44,10 +47,20 @@ type UpdateResult struct {
 	UpToDate bool
 	// Pruned lists orphaned skills removed (only when Prune is set).
 	Pruned []string
+	// HarnessFiles lists the generated files (relative to the project) that were
+	// stale: rewritten by a normal run, only reported under Check.
+	HarnessFiles []string
+	// TemplateKept names an outdated orchestrator file left alone because it was
+	// customized or predates the generated marker.
+	TemplateKept string
+	// TemplateBackup names the backup taken before Template replaced the file.
+	TemplateBackup string
 }
 
-// Update refreshes installed skills from the embedded set without ever rewriting
-// the orchestrator template or resetting user config. It preserves models,
+// Update refreshes installed skills from the embedded set and the files archon
+// generates in the project (orchestrator file, Claude agents and hooks, OpenCode
+// workers) without discarding user edits: a customized orchestrator file is kept
+// unless Template is set. It never resets user config. It preserves models,
 // playwright, mutation_testing, judge, created_at, and agent; only
 // harness_version, skill_count, and skill_inventory may change.
 func Update(opts UpdateOptions) (*UpdateResult, error) {
@@ -95,18 +108,37 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 		GlobalSkillsDir: globalSkillsDir,
 	}
 
-	// Scenario: "No gaps reports already up to date" — nothing to do, write nothing.
-	if len(report.Added) == 0 && len(report.Changed) == 0 && len(report.Orphaned) == 0 {
-		result.UpToDate = true
-		return result, nil
-	}
-
 	// Scenario: "Copy-mode install warns without re-linking" — if the project
 	// link is a real directory (not a symlink), the project keeps its own copy
 	// and must update itself; we never re-link over a real directory.
 	if cm, warn := detectCopyMode(projectSkillsDir); cm {
 		result.CopyMode = true
 		result.CopyModeWarning = warn
+	}
+
+	// Generated project files. A copy-mode project updates itself through init,
+	// and an --agent override names an agent whose files config does not describe,
+	// so both skip this step. Planning first means a malformed settings.json or
+	// opencode.json fails before anything is written.
+	plan := &harnessPlan{}
+	if !result.CopyMode && agentName == cfg.Agent {
+		skillCount, err := countEmbeddedSkills(opts.EmbeddedFS)
+		if err != nil {
+			return nil, err
+		}
+		plan, err = planHarness(opts.ProjectDir, cfg, skillCount, opts.Template)
+		if err != nil {
+			return nil, fmt.Errorf("plan generated files: %w", err)
+		}
+	}
+	result.HarnessFiles = plan.names()
+	result.TemplateKept = plan.TemplateKept
+	result.TemplateBackup = plan.TemplateBackup
+
+	// Scenario: "No gaps reports already up to date" — nothing to do, write nothing.
+	if len(report.Added) == 0 && len(report.Changed) == 0 && len(report.Orphaned) == 0 && len(plan.Files) == 0 {
+		result.UpToDate = true
+		return result, nil
 	}
 
 	// Scenario: "Check reports the diff without writing" — report and return,
@@ -125,6 +157,9 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 	} else {
 		res, err := refreshSkills(opts.HomeDir, opts.ProjectDir, agentName, opts.EmbeddedFS)
 		if err != nil {
+			return nil, err
+		}
+		if err := plan.apply(opts.ProjectDir); err != nil {
 			return nil, err
 		}
 		// Config preservation (spec requirement): clone the loaded config and

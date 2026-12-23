@@ -422,9 +422,9 @@ func TestUpdate_PreservesUserConfigAndTemplate(t *testing.T) {
 	}
 }
 
-// ODD workers: update never creates or modifies worker agent files, even when
-// the config resolves roles.
-func TestUpdate_DoesNotEmitWorkers(t *testing.T) {
+// The refreshed orchestrator file names the role workers, so update must also
+// create their agent files when the config resolves roles.
+func TestUpdate_EmitsWorkers(t *testing.T) {
 	embeddedFS := updateEmbeddedFS()
 	homeDir, projectDir := setupInitializedProject(t, embeddedFS)
 
@@ -443,8 +443,8 @@ func TestUpdate_DoesNotEmitWorkers(t *testing.T) {
 		t.Fatalf("Update() error = %v", err)
 	}
 	for _, role := range config.RoleOrder {
-		if _, err := os.Stat(filepath.Join(projectDir, ".claude", "agents", "archon-"+role+".md")); err == nil {
-			t.Errorf("update must not create worker %s", role)
+		if _, err := os.Stat(filepath.Join(projectDir, ".claude", "agents", "archon-"+role+".md")); err != nil {
+			t.Errorf("update must create worker %s: %v", role, err)
 		}
 	}
 }
