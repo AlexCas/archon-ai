@@ -77,22 +77,29 @@ credentials and security settings, including the `autonomy` section; a review th
 `escalated` or has `candidate: none`, or a judge that used its retries; and, on the SDD route,
 the approvals set by `autonomy.sdd_approval`, a vague request, a preflight deviation in `phase` mode
 and whether an unidentified project is web. So do outgoing commits that hold credentials,
-private data or work that is not part of the change: the leader MUST read them before a push.
+private data or work that is not part of the change: the leader MUST read them before a push,
+including what a merge commit introduced.
 
 `autonomy.delivery` in `.archon/config.yaml` MUST be read as `pr` when absent or empty (push the work
 branch and open the pull request), `push` (push and stop) or `commit` (stop at local
-commits); any other value, an unknown key in the section or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
+commits); any other value, a misspelled section name, an unknown key in the section or an unreadable file MUST mean `commit`. No value MAY allow a merge, a push to the
 default branch or a force-push. Delivery MUST wait for the tests and the review the route
 requires, or for the user's decision to go on without them, and MUST commit only the files of
-the change. What the user says in the conversation wins over the config. The leader MUST end
+the change. What the user says in the conversation wins over the config. A session that finds
+no `SESSION_STATUS.md` and an archive commit that the remote or a pull request lacks MUST
+continue at delivery on every route, and only mention it when the request is read-only. The leader MUST end
 with one report: what changed, why, how it was tested, what was not, and the pull request.
 
 `archon config set` MUST reject an unsupported value for `autonomy.delivery` and
 `autonomy.sdd_approval`; `archon config get` MUST print the value in force; `archon update`
 and a repeated `archon init` MUST keep the section as it is, and absent when it is absent. An
-unknown key in the section MUST be an error, never ignored. When the push works and the pull
-request cannot be opened, the leader MUST report both facts. `archon update` MUST announce the
-automatic delivery when it refreshes the orchestrator file and the user has not chosen a mode.
+unknown key in the section, a top-level key that is a near miss of `autonomy`, and one of its
+keys written at the top level MUST be errors, never ignored. A save from `archon tui` MUST keep the
+section that is on disk and MUST NOT replace a file it cannot read. When the push works and the pull
+request cannot be opened, the leader MUST report both facts. `archon init`, `archon update`
+and `archon tui` MUST announce the automatic delivery and the single plan approval when they bring this policy
+to a project, each one only when the user has not chosen its value; `archon update --check` MUST word it
+as pending.
 
 #### Scenario: Reviewed work is delivered without asking
 
@@ -124,6 +131,26 @@ Scenario: Unknown delivery value is the most cautious one
   Given .archon/config.yaml sets autonomy.delivery to "merge"
   When the effective delivery mode is read
   Then it is "commit"
+```
+
+#### Scenario: Misspelled section is an error
+
+```gherkin
+@security @error
+Scenario: Misspelled section is an error
+  Given .archon/config.yaml writes "Autonomy:" with delivery "commit"
+  When archon loads the configuration
+  Then it fails and names the misspelled key
+```
+
+#### Scenario: Interrupted delivery resumes
+
+```gherkin
+@edge
+Scenario: Interrupted delivery resumes
+  Given a work branch with an archive commit that was never pushed
+  When a new session starts an authorized change without SESSION_STATUS.md
+  Then the leader continues at delivery as autonomy.delivery says
 ```
 
 #### Scenario: Second review failure pauses the work

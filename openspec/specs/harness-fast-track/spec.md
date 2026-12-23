@@ -126,8 +126,8 @@ Scenario: Unknown classification defaults to full
 ### Requirement: Human Review Gate preserved
 
 On the SDD route, the fast track MUST NOT skip the Human Review Gate for phases it
-retains. The gate MUST fire after `spec` (fast's only gated artifact phase), exactly as it
-would under `full`. Work routed inline by [[odd-routing]] has no fast track and no
+retains. The gate MUST fire once, after `spec`: it is fast's only planning artifact, so it is
+the whole plan, whatever `autonomy.sdd_approval` says. Work routed inline by [[odd-routing]] has no fast track and no
 per-artifact gate; it asks only for genuine decisions.
 (Previously: unscoped; did not distinguish the SDD route from inline work.)
 
