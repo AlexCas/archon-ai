@@ -20,12 +20,19 @@ Branch: `claude/project-thread-jsaujv` (from `master` at e77b9ac). Delivery: pus
 
 ## Tasks
 
-- T1 (S1, S2, S3) inline, pending.
-- T2 (S1, S2, S3, S4) inline, pending.
+- T1 (S1, S2, S3) inline, done. The command. Test-first exception: the package tests were written with the code, not before it; removing each of seven gates or safeguards by hand made a test fail. GREEN: `go test ./internal/closing ./cmd/archon`. Commit ed50397.
+- T2 (S1, S2, S3, S4) inline, done. Rules, main specs, README and the root files. RED: the pinned sentences were missing from both harnesses. GREEN: `go test ./internal/initcmd`. Commit 92fd50c.
+
+## Result
+
+- Changed: `archon close --change NAME` closes a feature-route change. It lists everything that is missing, writes `report.md`, archives the folder and stages the closing commit. `feature.md` has a new Result section, the report is the pull request body, and small changes are documented by their commit body.
+- Why: closing was a manual list of steps that nothing checked, and the record of what a change did depended on the agent remembering to write it.
+- Tested: the whole Go suite, except two `internal/tui` tests that fail only when run as root; each gate of the command; this change is closed with the command itself.
+- Not tested: a real agent session following the new rules, and Windows.
 
 ## Next step
 
-T1: the command.
+High-tier `archon review`, then `archon close`.
 
 ## Log
 
