@@ -288,14 +288,17 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 		checkFlag bool
 		pruneFlag bool
 		agentFlag string
+
+		templateFlag bool
 	)
 
 	cmd := &cobra.Command{
 		Use:   "update",
-		Short: "Refresh installed skills from the embedded set",
-		Long: "Refresh installed skills from the embedded set without rewriting the orchestrator " +
-			"template or resetting user config. Skills live in a machine-wide directory, so a refresh " +
-			"affects every project symlinked to it.",
+		Short: "Refresh installed skills and generated project files",
+		Long: "Refresh installed skills from the embedded set and the files archon generates in this " +
+			"project (CLAUDE.md/AGENTS.md, Claude agents and hooks, OpenCode workers) without resetting " +
+			"user config. A customized CLAUDE.md/AGENTS.md is kept unless --template is passed. Skills " +
+			"live in a machine-wide directory, so a refresh affects every project symlinked to it.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			projectDir, err := os.Getwd()
 			if err != nil {
@@ -313,11 +316,17 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 				Agent:      agentFlag,
 				Check:      checkFlag,
 				Prune:      pruneFlag,
+				Template:   templateFlag,
 				EmbeddedFS: skills.FS,
 			})
 			if err != nil {
 				fmt.Fprintf(stderr, "Error: %v\n", err)
 				return err
+			}
+
+			if result.TemplateKept != "" {
+				defer fmt.Fprintf(stdout, "\n%s is out of date but was kept: it was edited, or an older archon wrote it.\n"+
+					"  Run 'archon update --template' to replace it (a backup is saved).\n", result.TemplateKept)
 			}
 
 			if result.UpToDate {
@@ -352,6 +361,19 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 			if len(result.Pruned) > 0 {
 				fmt.Fprintf(stdout, "  Pruned:   %d orphaned skill(s) removed\n", len(result.Pruned))
 			}
+			if len(result.HarnessFiles) > 0 {
+				fmt.Fprintf(stdout, "  Project files: %d\n", len(result.HarnessFiles))
+				for _, f := range result.HarnessFiles {
+					fmt.Fprintf(stdout, "    %s\n", f)
+				}
+			}
+			if result.TemplateBackup != "" {
+				verb := "saved"
+				if checkFlag {
+					verb = "would be saved"
+				}
+				fmt.Fprintf(stdout, "  Your previous orchestrator file %s as %s\n", verb, result.TemplateBackup)
+			}
 
 			fmt.Fprintf(stdout, "\nScope: skills are machine-wide (%s) — this refresh affects all symlinked projects.\n", result.GlobalSkillsDir)
 
@@ -363,8 +385,9 @@ func newUpdateCmd(stdout, stderr io.Writer) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().BoolVar(&checkFlag, "check", false, "Report the diff (added/changed/orphaned) without writing anything")
+	cmd.Flags().BoolVar(&checkFlag, "check", false, "Report what would change without writing anything")
 	cmd.Flags().BoolVar(&pruneFlag, "prune", false, "Remove orphaned skills (installed but no longer embedded)")
+	cmd.Flags().BoolVar(&templateFlag, "template", false, "Replace CLAUDE.md/AGENTS.md even if it was customized (saves a backup)")
 	cmd.Flags().StringVar(&agentFlag, "agent", "", "Override the agent recorded in config (opencode, claude, agents, codex)")
 
 	return cmd

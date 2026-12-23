@@ -412,7 +412,9 @@ Scenario: No roles renders no block
 ### Requirement: Both Write Paths Emit Workers
 
 `archon init` and the TUI save path MUST both emit workers and the Workers block from the same
-resolved roles. `archon update` behavior MUST be unchanged.
+resolved roles. `archon update` MUST also emit missing workers, because the orchestrator file it
+refreshes names them (rules: `harness-update`).
+(Previously: update never emitted workers.)
 
 #### Scenario: TUI save writes workers
 
@@ -423,12 +425,12 @@ Scenario: TUI save writes workers
   Then agent.archon-verifier.model equals the picked FullID
 ```
 
-#### Scenario: Update does not emit workers
+#### Scenario: Update emits missing workers
 
 ```gherkin
 @edge @security
-Scenario: Update does not emit workers
-  Given an initialized project without worker files
+Scenario: Update emits missing workers
+  Given an initialized project without worker files whose config resolves roles
   When the user runs "archon update"
-  Then it MUST NOT create or modify worker agent files
+  Then it creates the worker agent files
 ```

@@ -183,7 +183,7 @@ Feature: Role workers (odd-agents slice 3)
     Then agent.archon-verifier.model equals the picked FullID
 
   @edge @security
-  Scenario: Update does not emit workers
-    Given an initialized project without worker files
+  Scenario: Update emits missing workers
+    Given an initialized project without worker files whose config resolves roles
     When the user runs "archon update"
-    Then it MUST NOT create or modify worker agent files
+    Then it creates the worker agent files
