@@ -45,7 +45,7 @@ func newRunner(root string) (*runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.Mkdir(filepath.Join(tmp, "hooks"), 0o700); err == nil {
+	if err = os.Mkdir(filepath.Join(tmp, "hooks"), 0o700); err == nil {
 		err = os.WriteFile(filepath.Join(tmp, "empty"), nil, 0o600)
 	}
 	if err != nil {

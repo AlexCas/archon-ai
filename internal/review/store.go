@@ -172,6 +172,9 @@ func WriteRecord(root string, rec *Record) error {
 	if err != nil {
 		return err
 	}
+	if len(b)+1 > maxRecordBytes {
+		return errors.New("review record would exceed the size cap; shorten the findings")
+	}
 	p := filepath.Join(dir, "record.json")
 	if fi, err := os.Lstat(p); err == nil && !fi.Mode().IsRegular() {
 		return errors.New("review record path is not a regular file")

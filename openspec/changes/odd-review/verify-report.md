@@ -52,3 +52,11 @@ never fired (`$` missed CRLF files in the same way).
 
 Also fixed: globs that can never match (`./x`, `x/`, `a//b`) are rejected, and a worktree file
 that cannot be inspected is an error instead of being treated as deleted.
+
+## Judge round 4: FAIL, retries exhausted
+
+The round 3 fixes held. The judge found no false pass, but one crash: any error while freezing
+the candidate (corrupt index, unreadable file) panicked instead of being reported. It is fixed
+with a failing test first, together with a record written over the size cap that could not be
+read back. **No judge has reviewed this last fix.** The three retries are used, so the change is
+blocked until the user decides whether to judge it again or accept it.

@@ -123,6 +123,21 @@ func TestStoreRefusesSymlinks(t *testing.T) {
 	}
 }
 
+func TestStoreRefusesRecordItCouldNotReadBack(t *testing.T) {
+	root := t.TempDir()
+	if err := WriteRecord(root, testRecord("c1")); err != nil {
+		t.Fatal(err)
+	}
+	big := testRecord("c1")
+	big.Findings = map[string][]Finding{"M1": {{Text: strings.Repeat("<", maxRecordBytes/6+1)}}}
+	if err := WriteRecord(root, big); err == nil {
+		t.Error("oversize record written")
+	}
+	if _, err := ReadRecord(root, "c1"); err != nil {
+		t.Errorf("the previous record was damaged: %v", err)
+	}
+}
+
 func TestStoreStrictDecode(t *testing.T) {
 	root := t.TempDir()
 	if err := WriteRecord(root, testRecord("c1")); err != nil {

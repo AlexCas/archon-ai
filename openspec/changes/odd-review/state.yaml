@@ -1,6 +1,7 @@
 phase: judge
 status: in_progress
 size: substantial
+retry_count: 3
 history:
     - phase: explore
       status: in_progress

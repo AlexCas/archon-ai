@@ -125,11 +125,15 @@ func freeze(dir string, o Options) (*frozen, error) {
 		return nil, err
 	}
 	f, err := freezeIn(g, o)
-	if err != nil || f.Candidate == nil {
+	if err != nil {
+		g.close()
+		return nil, err
+	}
+	if f.Candidate == nil {
 		g.close()
 		f.g = nil
 	}
-	return f, err
+	return f, nil
 }
 
 func freezeIn(g *runner, o Options) (*frozen, error) {

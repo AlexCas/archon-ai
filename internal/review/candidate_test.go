@@ -281,6 +281,14 @@ func TestTrailingCarriageReturnNameIsHashedItself(t *testing.T) {
 	}
 }
 
+func TestFreezeFailureIsAnErrorNotAPanic(t *testing.T) {
+	r, _ := seeded(t)
+	r.Write(".git/index", "junk")
+	if rep, err := Assess(r.Dir, "", Options{}, ""); err == nil {
+		t.Fatalf("corrupt index assessed: %+v", rep)
+	}
+}
+
 func TestDiff(t *testing.T) {
 	r, _ := seeded(t)
 	r.Write("a.txt", "a\nmore\n")
