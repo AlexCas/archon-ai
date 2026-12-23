@@ -1,5 +1,6 @@
-# Build artifacts
-archon
+# Build artifacts (anchored: a bare "archon" would also hide cmd/archon/ and .opencode/archon/)
+/archon
+/cmd/archon/archon
 archon.exe
 archon-test
 # Cross-platform release builds (archon-linux-amd64, archon-darwin-arm64, ...)

@@ -311,5 +311,5 @@ func renderTemplate(name, tmplContent string, data TemplateData) (string, error)
 		return "", fmt.Errorf("execute template %s: %w", name, err)
 	}
 
-	return buf.String(), nil
+	return appendTemplateMarker(buf.String()), nil
 }

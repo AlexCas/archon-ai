@@ -33,6 +33,25 @@
       "description": "Archon SDD explore phase",
       "prompt": "{file:./AGENTS.md}"
     },
+    "archon-explorer": {
+      "mode": "subagent",
+      "hidden": true,
+      "model": "opencode-go/deepseek-v4-pro",
+      "description": "Archon explorer worker",
+      "prompt": "{file:./.opencode/archon/explorer.md}",
+      "permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "task": "deny"
+      }
+    },
+    "archon-judge": {
+      "mode": "subagent",
+      "hidden": true,
+      "model": "opencode-go/deepseek-v4-pro",
+      "description": "Archon SDD judge phase",
+      "prompt": "{file:./AGENTS.md}"
+    },
     "archon-leader": {
       "mode": "primary",
       "description": "Archon SDD orchestration leader",
@@ -64,6 +83,18 @@
       "description": "Archon SDD tasks phase",
       "prompt": "{file:./AGENTS.md}"
     },
+    "archon-verifier": {
+      "mode": "subagent",
+      "hidden": true,
+      "model": "opencode-go/deepseek-v4-pro",
+      "description": "Archon verifier worker",
+      "prompt": "{file:./.opencode/archon/verifier.md}",
+      "permission": {
+        "edit": "deny",
+        "bash": "allow",
+        "task": "deny"
+      }
+    },
     "archon-verify": {
       "mode": "subagent",
       "hidden": true,
@@ -71,6 +102,18 @@
       "variant": "low",
       "description": "Archon SDD verify phase",
       "prompt": "{file:./AGENTS.md}"
+    },
+    "archon-writer": {
+      "mode": "subagent",
+      "hidden": true,
+      "model": "opencode-go/deepseek-v4-pro",
+      "description": "Archon writer worker",
+      "prompt": "{file:./.opencode/archon/writer.md}",
+      "permission": {
+        "edit": "allow",
+        "bash": "allow",
+        "task": "deny"
+      }
     }
   }
 }

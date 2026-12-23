@@ -18,7 +18,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 - [[harness-judge]]
 - [[harness-session-status]]
 - [[harness-testing]] — Author use cases as formal Gherkin, detect web projects, and generate/execute Playwright E2E tests from those use cases when enabled.
-- [[harness-update]] — Provide a safe, version-aware `archon update` that refreshes installed skills from the embedded set without rewriting the orchestrator template or resetting user config.
+- [[harness-update]] — Provide a safe, version-aware `archon update` that refreshes installed skills from the embedded set and the files archon generates in the project, without discarding user edits or resetting user config.
 - [[harness-workflow]]
 - [[local-model-router]] — Specify the behavior of the hybrid phase-dispatch router: a deterministic code pre-router (`archon route`) plus a model classifier (`skills/sdd-router/SKILL.md`) that together resolve which SDD phase to target from a natural-language user message. This spec is the contract the verify phase tests against.
 - [[model-effort-variants]] — Let users pick an effort/reasoning level for reasoning-capable models in the TUI Models picker, persist it on `config.ModelRef.Effort`, and write it to `opencode.json` as the per-agent `variant` field — without any opencode plugin, variants cache, or embedded-asset subsystem (availability is derived from the existing `opencode.Model.Reasoning` flag).
@@ -50,6 +50,8 @@ this preamble is authored prose and is preserved across every regeneration. See
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
+### 2026-12-23
+- [harness-activation](changes/archive/2026-12-23-harness-activation/feature.md)
 ### 2026-12-15
 - [odd-agents](changes/archive/2026-12-15-odd-agents/proposal.md)
 ### 2026-12-13

@@ -3,22 +3,22 @@
 ## Purpose
 
 Provide a safe, version-aware `archon update` that refreshes installed skills from the
-embedded set without rewriting the orchestrator template or resetting user config.
+embedded set and the files archon generates in the project, without discarding user edits
+or resetting user config.
 
 ## Requirements
 
-### Requirement: Skill refresh preserves user config and template
+### Requirement: Skill refresh preserves user config
 
-`archon update` MUST refresh installed skills from the embedded set. It MUST NOT modify
-the orchestrator template (`CLAUDE.md`/`AGENTS.md`). It MUST preserve `models`,
+`archon update` MUST refresh installed skills from the embedded set. It MUST preserve `models`,
 `playwright`, `mutation_testing`, `judge`, `created_at`, and `agent` in
 `.archon/config.yaml`; it MAY update only `harness_version`, `skill_count`, and
 `skill_inventory`.
 
-#### Scenario: Update refreshes skills without touching template or user config
+#### Scenario: Update refreshes skills without touching user edits or config
 
 ```gherkin
-Scenario: Update refreshes skills without touching template or user config
+Scenario: Update refreshes skills without touching user edits or config
   Given an initialized project with a customized "CLAUDE.md" and user config values
   When the user runs "archon update"
   Then the installed skills are refreshed from the embedded set
@@ -27,11 +27,92 @@ Scenario: Update refreshes skills without touching template or user config
   And only "harness_version", "skill_count", and "skill_inventory" may change
 ```
 
+### Requirement: Generated project files are refreshed without discarding edits
+
+The orchestrator file (`CLAUDE.md`/`AGENTS.md`) MUST end with a marker holding the SHA-256
+of the content above it. `archon update` MUST refresh that file when the marker matches, and
+MUST create it when absent. When the marker is missing or does not match, it MUST keep the
+file and say so, unless `--template` is passed; `--template` MUST first save the previous
+file under an unused backup name.
+
+For claude projects, update MUST refresh the archon-owned agent files and hook scripts and
+merge the hook registration into `settings.json`, preserving user content. For opencode
+projects, it MUST refresh the archon-owned worker prompts and MUST only add missing archon
+entries to `opencode.json`, never changing existing ones. All of these MUST be planned before
+the first write, so invalid JSON fails with nothing written. Copy-mode projects and an
+`--agent` override that differs from the configured agent MUST skip this step.
+(Previously: update never touched generated project files.)
+
+#### Scenario: Update refreshes a generated orchestrator file
+
+```gherkin
+@happy
+Scenario: Update refreshes a generated orchestrator file
+  Given a project whose "CLAUDE.md" is an unedited render from an older archon
+  When the user runs "archon update"
+  Then "CLAUDE.md" equals the current render
+```
+
+#### Scenario: Update keeps a customized orchestrator file
+
+```gherkin
+@edge
+Scenario: Update keeps a customized orchestrator file
+  Given a project whose "CLAUDE.md" was edited or has no generated marker
+  When the user runs "archon update"
+  Then "CLAUDE.md" is left unchanged
+  And the output says it was kept and names "archon update --template"
+```
+
+#### Scenario: Template flag replaces a customized file after a backup
+
+```gherkin
+@happy
+Scenario: Template flag replaces a customized file after a backup
+  Given a project whose "CLAUDE.md" was edited
+  When the user runs "archon update --template"
+  Then the previous file is saved under an unused "CLAUDE.md.bak" name
+  And "CLAUDE.md" is replaced by the current render
+```
+
+#### Scenario: Update refreshes Claude agents and hooks
+
+```gherkin
+@happy
+Scenario: Update refreshes Claude agents and hooks
+  Given a claude project with an outdated "archon-judge.md" and a missing hook script
+  When the user runs "archon update"
+  Then both are written from the current binary
+  And user-defined agents and other "settings.json" keys are preserved
+```
+
+#### Scenario: Update never changes existing opencode entries
+
+```gherkin
+@edge
+Scenario: Update never changes existing opencode entries
+  Given an opencode project whose "opencode.json" lacks "archon-verifier" and has a hand-edited "archon-apply"
+  When the user runs "archon update"
+  Then "archon-verifier" is added
+  And "archon-apply" is left unchanged
+```
+
+#### Scenario: Invalid settings file writes nothing
+
+```gherkin
+@error
+Scenario: Invalid settings file writes nothing
+  Given a claude project whose "settings.json" is not valid JSON
+  When the user runs "archon update"
+  Then the command fails
+  And nothing is written
+```
+
 ### Requirement: Version-gap classification
 
 `archon update` MUST compute the gap between embedded and installed skills, classifying
 each skill as added, changed, or orphaned (installed but no longer embedded). When no
-gaps exist, it MUST report "already up to date" and write nothing.
+gaps exist and the generated project files are current or kept, it MUST report "already up to date" and write nothing.
 
 #### Scenario: Update classifies the version gap
 
@@ -65,8 +146,8 @@ Scenario: No gaps reports already up to date
 
 ### Requirement: Dry-run check flag
 
-`archon update --check` MUST report the diff (added, changed, orphaned) and MUST write
-NOTHING.
+`archon update --check` MUST report the diff (added, changed, orphaned, and stale generated
+project files) and MUST write NOTHING.
 
 #### Scenario: Check reports the diff without writing
 
