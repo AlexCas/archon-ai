@@ -52,6 +52,21 @@ type Autonomy struct {
 	SDDApproval string `yaml:"sdd_approval,omitempty"` // "plan" (default) | "phase"
 }
 
+// UnmarshalYAML rejects unknown keys: a typo such as "delivry: commit" would
+// otherwise turn the restriction the user wrote into the default.
+func (a *Autonomy) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: autonomy must be a mapping", n.Line)
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		if k := n.Content[i]; k.Value != "delivery" && k.Value != "sdd_approval" {
+			return fmt.Errorf("line %d: unknown key %q in autonomy (supported: delivery, sdd_approval)", k.Line, k.Value)
+		}
+	}
+	type plain Autonomy
+	return n.Decode((*plain)(a))
+}
+
 // DeliveryModes and SDDApprovalModes list the valid values, default first and
 // most cautious last.
 var (

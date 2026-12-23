@@ -275,7 +275,9 @@ adjust this:
 archon config set autonomy.delivery commit
 ```
 
-No value lets Archon merge.
+No value lets Archon merge. Projects created before this policy waited for you before every push:
+after `archon update` they push and open pull requests too, unless you set
+`autonomy.delivery commit`.
 
 ### Strict TDD Mode
 

@@ -49,8 +49,8 @@ Read and follow `skills/_shared/openspec-convention.md`.
 
 ### Step 0: Shape the Proposal
 
-- When `autonomy.sdd_approval` in `.archon/config.yaml` is `plan` or absent, do not open a question round. Take the most likely reading, list the assumptions and open questions in a `## Proposal question round` section, and return `blocked` with the question only when the answer changes what the later phases would plan. The user sees that section when approving the plan. The rest of this step applies to `phase` mode.
-- In `phase` mode, do not make the executor decide silently whether the proposal is "clear enough". Offer the user a proposal question round before finalizing the proposal: explain that the questions are meant to improve the PRD/proposal by uncovering business rules, implications, impact, edge cases, and product tradeoffs. Let the user answer, skip, correct the framing, or ask for a second question round.
+- When `autonomy.sdd_approval` in `.archon/config.yaml` is `plan`, empty or absent, do not open a question round. Take the most likely reading, list the assumptions and open questions in a `## Proposal question round` section, and return `blocked` with the question only when the answer changes what the later phases would plan. The user sees that section when approving the plan. The rest of this step applies otherwise.
+- With `phase` or any other value, do not make the executor decide silently whether the proposal is "clear enough". Offer the user a proposal question round before finalizing the proposal: explain that the questions are meant to improve the PRD/proposal by uncovering business rules, implications, impact, edge cases, and product tradeoffs. Let the user answer, skip, correct the framing, or ask for a second question round.
 - Proposal-shaping questions should uncover business/product/PRD understanding, not harness mechanics. Cover the smallest useful subset of:
   1. business problem: what pain, opportunity, user confusion, or operational cost makes this change worth doing now;
   2. target users and situations: who is affected, in which workflow, at what moment, and with what level of urgency;

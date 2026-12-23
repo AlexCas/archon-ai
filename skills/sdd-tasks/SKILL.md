@@ -148,12 +148,12 @@ If the estimate is **High** or likely above 400 lines:
 1. Mark `Chained PRs recommended` as `Yes`.
 2. Split tasks into **work units** that can become chained or stacked PRs.
 3. Each suggested PR must have a clear start, clear finish, verification, and autonomous scope.
-4. **Choose the chain strategy** (this is a team decision). When `autonomy.sdd_approval` in `.archon/config.yaml` is `plan` or absent, take the session preflight strategy (Feature Branch Chain by default), show it in the forecast, and let the plan approval settle it. In `phase` mode, ask the user. The options are:
+4. **Choose the chain strategy** (this is a team decision). When `autonomy.sdd_approval` in `.archon/config.yaml` is `plan`, empty or absent, take the session preflight strategy (Feature Branch Chain by default), show it in the forecast, and let the plan approval settle it. Otherwise ask the user. The options are:
    - **Stacked PRs to main** — each PR merges to main in order. Fast iteration, fix on the go. Best for speed-first teams and independent slices. (Not available when archive-before-PR is in effect — the Convergence Gate below redirects it to Feature Branch Chain.)
    - **Feature Branch Chain** — the feature/tracker branch accumulates the final integration; PR #1 targets the tracker branch, later PRs target the immediate previous PR branch so each child diff stays focused. Only the tracker merges to main. Best for rollback control and coordinated releases.
    - **size:exception** — keep it as a single PR with maintainer approval. Best for generated code, migrations, or vendor diffs.
 5. Cache the choice and set `Decision needed before apply` from delivery strategy:
-   - `ask-on-risk`: `Yes` — orchestrator asks before apply.
+   - `ask-on-risk`: `Yes` — orchestrator asks before apply. With `autonomy.sdd_approval: plan` the plan approval is that answer, so the orchestrator does not ask again.
    - `auto-chain`: `No` — orchestrator proceeds with the first slice using the chosen chain strategy.
    - `single-pr`: `Yes` — orchestrator must require `size:exception` before apply.
    - `exception-ok`: `No` — maintainer has accepted `size:exception`.
@@ -274,7 +274,7 @@ Return to the orchestrator:
 - Suggested work-unit PR split: {brief list or "Not needed"}
 
 ### Next Step
-{Ready for implementation (sdd-apply) OR ask the user whether to use chained PRs before sdd-apply.}
+{Ready for implementation (sdd-apply) OR show the chained PR strategy in the plan the user approves before sdd-apply.}
 ```
 
 ## Rules

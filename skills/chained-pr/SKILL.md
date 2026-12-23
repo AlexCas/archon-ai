@@ -20,7 +20,7 @@ Load this skill when a planned PR may exceed **400 changed lines**, SDD forecast
 - Every child PR must include a dependency diagram marking the current PR with `📍`.
 - In Feature Branch Chain, create a draft/no-merge tracker PR; child PR #1 targets the tracker branch, later children target the immediate parent branch. The tracker PR is also the archive commit's home (see Execution Steps 7–8).
 - Treat polluted diffs as base bugs: retarget or rebase until only the current work unit appears.
-- Do not mix chain strategies after the user chooses one.
+- Do not mix chain strategies after one is chosen.
 - **Feature Branch Chain archive ownership:** the archive commit (spec merge,
   folder move, `archon map`, `SESSION_STATUS.md` move) is staged on the
   **tracker branch**, AFTER the integrated judge passes on the tracker and
@@ -58,7 +58,8 @@ Load this skill when a planned PR may exceed **400 changed lines**, SDD forecast
 4. Add Chain Context to each PR without replacing the repo PR template.
 5. Verify each PR independently: CI/tests/docs/manual checks, rollback scope, and clean diff.
 6. Keep the tracker PR draft/no-merge until all child PRs are reviewed and merged
-   into the tracker branch.
+   into the tracker branch. Merging a child PR is the user's decision too: while one
+   waits, report `Needs your decision` with its link.
 7. After the LAST child PR merges into the tracker branch, run the **integrated
    judge on the tracker branch** (evaluate all change files as a unified whole via
    `[[harness-judge]]`). Detect the "last child merged" state explicitly, not by

@@ -217,6 +217,12 @@ func parseBool(key, value string) (bool, error) {
 	return b, nil
 }
 
+const supportedConfigKeys = "models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile, autonomy.delivery, autonomy.sdd_approval"
+
+func unknownKeyErr(key string) error {
+	return fmt.Errorf("unknown config key %q (supported: %s)", key, supportedConfigKeys)
+}
+
 func setConfigValue(cfg *config.Config, key, value string) error {
 	switch key {
 	case "models.default":
@@ -326,7 +332,7 @@ func setConfigValue(cfg *config.Config, key, value string) error {
 			cfg.Models.Phases[phase] = ref
 			return nil
 		}
-		return fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile, autonomy.delivery, autonomy.sdd_approval)", key)
+		return unknownKeyErr(key)
 	}
 }
 
@@ -380,6 +386,6 @@ func getConfigValue(cfg *config.Config, key string) (string, error) {
 			}
 			return cfg.Models.Phases[phase].FullID(), nil
 		}
-		return "", fmt.Errorf("unknown config key %q (supported: models.default, models.default.base_url, models.leader, models.leader.base_url, models.phases.<phase>, models.phases.<phase>.base_url, models.roles.<role>, models.roles.<role>.base_url, playwright.enabled, playwright.test_dir, playwright.base_url, mutation_testing.enabled, security.enabled, security.profile, autonomy.delivery, autonomy.sdd_approval)", key)
+		return "", unknownKeyErr(key)
 	}
 }

@@ -279,6 +279,52 @@ func TestRun_Idempotency(t *testing.T) {
 	}
 }
 
+func TestRun_ReinitKeepsAutonomy(t *testing.T) {
+	projectDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(projectDir, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{
+		HomeDir: t.TempDir(), ProjectDir: projectDir, OverwriteTemplate: true,
+		EmbeddedFS: fstest.MapFS{"sdd-init/SKILL.md": {Data: []byte("---\nname: sdd-init\n---\n# Init")}},
+	}
+	if _, err := Run(opts); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *config.Config {
+		t.Helper()
+		cfg := &config.Config{HomeDir: projectDir}
+		if err := cfg.Load(os.DirFS(projectDir)); err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := load()
+	cfg.Autonomy = config.Autonomy{Delivery: "commit", SDDApproval: "phase"}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(opts); err != nil {
+		t.Fatal(err)
+	}
+	if got := load().Autonomy; got != cfg.Autonomy {
+		t.Fatalf("re-init loosened the user's restriction: %+v", got)
+	}
+
+	// A config that cannot be read may hold a restriction, so it is not replaced.
+	path := filepath.Join(projectDir, ".archon", "config.yaml")
+	broken := []byte("autonomy: {delivry: commit}\n")
+	if err := os.WriteFile(path, broken, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(opts); err == nil {
+		t.Error("re-init replaced an unreadable config")
+	}
+	if b, _ := os.ReadFile(path); string(b) != string(broken) {
+		t.Errorf("config changed: %s", b)
+	}
+}
+
 func TestRun_AbortsOnExistingTemplate(t *testing.T) {
 	tmpDir := t.TempDir()
 

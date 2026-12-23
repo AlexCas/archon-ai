@@ -57,16 +57,16 @@ These decisions are always the user's, and nothing else pauses the work:
 - Deleting data, branches or files outside the change, rewriting pushed history, or any other step that cannot be undone.
 - Permissions, credentials and security settings, including the `autonomy` section itself.
 - A review that failed twice (`escalated`), one that cannot run (`candidate: none`), or a judge that used its retries.
-- On the SDD route, the plan (see Human Review Gate) and a vague request (see Vague Request Guard).
+- On the SDD route, the approvals that `autonomy.sdd_approval` sets (see Human Review Gate), a vague request (see Vague Request Guard), and whether an unidentified project is web (see SDD Session Preflight).
 
 **Delivery.** Read `autonomy.delivery` in `.archon/config.yaml`:
 
-- `pr` (default when the file or the key is absent): push the work branch and open one pull request, or the planned chain on the SDD route.
+- `pr` (default when the file or the key is absent or empty): push the work branch and open one pull request, or the planned chain on the SDD route.
 - `push`: push the work branch and stop.
 - `commit`: stop at local commits.
-- Any other value means `commit`.
+- Any other value, or a file that cannot be read, means `commit`.
 
-Deliver only after the tests and the review that the route requires have passed, or the user decided to go on without them. Commit only the files of this change; leave the user's other uncommitted work alone. Never push to the default branch, never force-push, and no value of `autonomy.delivery` allows a merge. If the project has no remote or the push is refused, stop at local commits and say so. What the user says in the conversation wins over the config.
+Deliver only after the tests and the review that the route requires have passed, or the user decided to go on without them. Commit only the files of this change; leave the user's other uncommitted work alone. Never push to the default branch, never force-push, and no value of `autonomy.delivery` allows a merge. If the project has no remote or the push is refused, stop at local commits and say so. In `pr` mode, use an open pull request for the branch instead of opening another; if the push works and the pull request cannot be opened, report the pushed branch and the missing pull request. What the user says in the conversation wins over the config.
 
 **Report.** Finish with one message: what changed, why, how it was tested, what was not tested, and the link to the pull request. Do not ask for confirmation along the way.
 
@@ -81,7 +81,7 @@ Applies when Request Routing step 5 selects the feature route. This route has no
 - **Test first.** For every behavior change, observe the test fail (RED), then pass (GREEN), then refactor. This applies to all work on the feature route, including small inline work. When no test fits, state the test-first exception in the task evidence and run proportionate checks. Take the runner from `testing.runner` in `openspec/config.yaml` when it is set, otherwise detect it from the project; never invent a runner. The runner is recorded in the header.
 - **Work-unit commits.** Each task is one commit of about 400 authored lines; this is advisory, never a hard cap, and a coherent unit is not split. Tests and docs travel with the code. Work on a feature branch: never commit on the default branch (create a branch before the first commit), keep user-only authorship (no co-author or tool attribution), and record the commit SHA in the task evidence. Commit the feature document with the work.
 - **Delivery.** There is no PR-size cap on this route. The 800-line budget belongs to the SDD preflight only. Deliver as `autonomy.delivery` says (see Autonomy), after the closing commit, so the archive travels inside the pull request; never merge.
-- **Resume.** Read `SESSION_STATUS.md`, then `feature.md` in full, then `git status`, `git diff` and `git log <branch-point>..` before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task.
+- **Resume.** Read `SESSION_STATUS.md`, then `feature.md` in full, then `git status`, `git diff` and `git log <branch-point>..` before writing or committing. If a recorded commit is absent from the branch, treat its task as unfinished and reopen it. Then continue with the next unfinished task. If the change is already archived but its branch is not delivered, continue at Delivery.
 - **Review.** When every task is done and committed, run `archon review assess --change {name}`. Passive tier needs no review unless you classified the work as high-risk. For medium, high or high-risk work, run `archon review start --change {name}`, and add `--tier high` when the work is high-risk, whatever tier assess reported. For each planned lens, pass the output of `archon review prompt --change {name} --lens {id}` verbatim to `archon-verifier` (reason: Independent verifier), and pipe its JSON reply to `archon review record --change {name} --lens {id} --findings -`; never write findings inside the project.
   - Read the verdict only from `archon review verify --change {name}`; a worker's prose, a `judgment-day` result or your own judgment is never a verdict.
   - Do not edit any file, including `feature.md` and `SESSION_STATUS.md`, between `start` and `verify`; any change burns the review, and a burned review needs `start` again.
@@ -166,9 +166,9 @@ Applies on the SDD route only. Before launching ANY SDD phase (even `sdd-explore
 
 Applies on the SDD route only; inline and feature-route work have no such gate. The user approves the plan before anything is implemented. Read `autonomy.sdd_approval` in `.archon/config.yaml`:
 
-- `plan` (default when the file or the key is absent): run propose, spec, design and tasks without pausing, then show the whole plan and ask once.
+- `plan` (default when the file or the key is absent or empty): run propose, spec, design and tasks without pausing, then show the whole plan and ask once.
 - `phase`: pause after every one of those phases, show its result and ask before the next one.
-- Any other value means `phase`.
+- Any other value, or a file that cannot be read, means `phase`.
 
 At each pause:
 
@@ -178,7 +178,7 @@ At each pause:
    - Risks and open questions
 2. **ASK** explicitly: "¿Apruebas este plan o quieres ajustar algo?" for the plan, or "¿Quieres ajustar algo en esta fase antes de continuar?" for a single phase.
    - If the user wants changes: re-run the phases the feedback affects, and ask again.
-   - If the user approves: continue.
+   - If the user approves: record the approval in `SESSION_STATUS.md` and continue.
    - If the user is silent or unclear: wait — do NOT assume approval.
 
 NEVER start apply without the user's approval of the plan. The `fast` and `bugfix` tracks plan only a spec, so they pause once, after it. In `plan` mode, stop earlier only when an open question changes what the later phases would plan. After the approval, show the plan again when apply has to leave it; otherwise do not ask again.
@@ -253,4 +253,4 @@ Phase state tracked in: openspec/changes/{change-name}/state.yaml
 Feature-route state tracked in: openspec/changes/{change-name}/feature.md (no state.yaml)
 Session state tracked in: SESSION_STATUS.md (repo root, archived with the change)
 Transitions validated by harness-workflow skill
-<!-- archon:generated sha256:71befe99f9d8fdb0568a4f1b74f7d40b72fc225aa05d00077b90bd8cdefe63ad -->
+<!-- archon:generated sha256:e802fa0366a9de5edfd5ae45e13b0926a93b83645f70abf2b90676d6056e910c -->

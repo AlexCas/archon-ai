@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestAutonomyEffectiveValues(t *testing.T) {
@@ -57,5 +58,24 @@ func TestAutonomyRoundTripAndAbsentStaysAbsent(t *testing.T) {
 	out, got := save("agent: claude\nautonomy:\n  delivery: push\n  sdd_approval: phase\n")
 	if got != want || !strings.Contains(out, "delivery: push") || !strings.Contains(out, "sdd_approval: phase") {
 		t.Errorf("lost on update: %+v\n%s", got, out)
+	}
+}
+
+func TestAutonomyRejectsKeysItWouldIgnore(t *testing.T) {
+	load := func(yml string) (Autonomy, error) {
+		var c Config
+		err := c.Load(fstest.MapFS{".archon/config.yaml": {Data: []byte("agent: claude\nautonomy: " + yml + "\n")}})
+		return c.Autonomy, err
+	}
+	// A typo must not turn a restriction into the default.
+	for _, bad := range []string{"{delivry: commit}", "{Delivery: commit}", "{delivery: commit, merge: true}", "commit", "[commit]"} {
+		if _, err := load(bad); err == nil || !strings.Contains(err.Error(), "autonomy") {
+			t.Errorf("%s accepted: %v", bad, err)
+		}
+	}
+	for _, empty := range []string{"", "{}", "{delivery: }", `{delivery: "", sdd_approval: ""}`} {
+		if a, err := load(empty); err != nil || a.EffectiveDelivery() != "pr" || a.EffectiveSDDApproval() != "plan" {
+			t.Errorf("%q: %+v, %v", empty, a, err)
+		}
 	}
 }
