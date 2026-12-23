@@ -31,7 +31,7 @@ Branch: `claude/project-thread-jsaujv` (from `master` at 17fc7e4). Delivery: pus
 
 ## Next step
 
-Third high-tier `archon review`, because T7 changed the candidate, then close.
+User reviews and merges the PR. Then a short follow-up for the open advisories in the Log.
 
 ## Log
 
@@ -39,3 +39,11 @@ Third high-tier `archon review`, because T7 changed the candidate, then close.
 - 2026-12-23, verbatim: "Entiendo. Si. Archon puede hacer push y abrir los prs"
 - 2026-12-23: the first `archon review` cycle (4 lenses, 0 blocking, 18 advisory) passed. Its findings were recorded condensed, with their original severity and category.
 - 2026-12-23: the second `archon review` cycle (4 lenses, 0 blocking, 18 advisory) passed, recorded condensed like the first.
+- 2026-12-23: the third `archon review` cycle (4 lenses, 0 blocking, 23 advisory) passed on the final candidate, recorded condensed. `archon-verifier` is not installed in this session, so general-purpose agents ran the lenses with the exact prompts.
+- Open advisories left for a follow-up, all of them ways a restriction or the new default could go unnoticed:
+  - a misspelled or capitalized section name (`Autonomy:`) is ignored and reads as `pr`;
+  - an open `archon tui` can overwrite a restriction set meanwhile;
+  - `archon init` and the TUI install the new rules without a notice, `update --check` words it as already applied, and the notice omits the single plan approval;
+  - the pre-push check misses content that only a merge commit introduced;
+  - argument-count errors of `archon config` still print nothing;
+  - the SDD route has no rule to resume an interrupted delivery.
