@@ -62,17 +62,29 @@ Scenario: Apply generates Playwright specs
 ### Requirement: Playwright execution after verify and judge
 
 When `playwright.enabled` is true, the generated Playwright suite MUST run as a
-judge-phase gate, AFTER `sdd-verify` and AFTER `judgment-day` passes. A failing
-scenario MUST fail the gate and feed the auto re-apply loop. When disabled, the gate
-is skipped.
+judge-phase gate, AFTER `sdd-verify` and AFTER the single focused judge review
+([[harness-judge]] via `archon-judge`) passes. A failing scenario MUST fail the gate and
+feed the auto re-apply loop. When disabled, the gate is skipped. A `judgment-day` result
+MUST NOT stand in for the judge review.
 
-#### Scenario: Playwright gate runs after judgment-day passes
+#### Scenario: Playwright gate runs after the judge review passes
 
 ```gherkin
-Scenario: Playwright gate runs after judgment-day passes
+@happy
+Scenario: Playwright gate runs after the judge review passes
   Given playwright.enabled is true
-  And judgment-day has passed for the change
+  And the single archon-judge review has passed for the change
   When the judge phase evaluates gates
   Then the Playwright suite is executed
   And a failing scenario produces a fail verdict that enters the re-apply loop
+```
+
+#### Scenario: judgment-day pass does not open the Playwright gate
+
+```gherkin
+@security @edge
+Scenario: judgment-day pass does not open the Playwright gate
+  Given playwright.enabled is true and only judgment-day reported pass
+  When the judge phase evaluates gates
+  Then the system MUST NOT treat the judge review as passed
 ```

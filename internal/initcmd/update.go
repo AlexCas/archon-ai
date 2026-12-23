@@ -164,7 +164,8 @@ func Update(opts UpdateOptions) (*UpdateResult, error) {
 		}
 		// Config preservation (spec requirement): clone the loaded config and
 		// patch ONLY Version, SkillCount, SkillInventory. models, playwright,
-		// mutation_testing, judge, created_at, and agent ride through untouched.
+		// mutation_testing, judge, created_at, agent and the user's additive
+		// review: section ride through untouched.
 		next := cfg.Clone()
 		next.Version = version.Version
 		next.SkillCount = len(res.Extracted)

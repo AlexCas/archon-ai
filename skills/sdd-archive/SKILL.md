@@ -87,13 +87,25 @@ Archive runs AFTER judge passes and BEFORE the PR is opened. **In the Feature
 Branch Chain flow, "judge" means the integrated judge on the tracker branch, the
 owning branch is the tracker branch (not the change branch), and "before the PR is
 opened" becomes "before the tracker PR merges to `main`."** Stage the results of
-Step 2 (spec merge), Step 3 (folder move), Step 3b (`archon map --backfill` +
+Step 2 (spec merge), Step 3 (folder move), Step 3a (`review-summary.md`), Step 3b (`archon map --backfill` +
 `--check`), and Step 3c (`SESSION_STATUS.md` move) into ONE archive commit on the
 owning branch (change branch for single-PR, tracker branch for Feature Branch
 Chain) (Step 3d performs the actual `git add`/`git commit`). The PR is
 opened only after this commit is staged. The archive-internal order
 (merge → move → map → SESSION_STATUS move) is unchanged; PR-open is EXTERNAL
 to this sequence.
+
+### Step 1b: Capture the Review Summary
+
+After the Task Completion Gate passes and BEFORE Step 2, run
+`archon review summary --change {change-name}` and keep its stdout outside the
+project. The spec merge and the folder move change the reviewed candidate, so a
+summary taken later would report a passing review as `burned`.
+
+- Exit 0: keep the output unchanged for Step 3a. A change that was never reviewed
+  reports verdict `none`; the verdict does not gate the archive.
+- Non-zero: STOP before changing anything, surface the failure to the orchestrator
+  and do NOT mark the archive complete.
 
 ### Step 2: Sync Delta Specs to Main Specs
 
@@ -141,6 +153,12 @@ openspec/changes/{change-name}/
 
 Use today's date in ISO format (e.g., `2026-02-16`).
 
+### Step 3a: Write the Review Summary
+
+Write the output captured in Step 1b, unchanged, to
+`openspec/changes/archive/YYYY-MM-DD-{change-name}/review-summary.md`. It holds
+counts only; never copy anything from `.archon/reviews/` into the change folder.
+
 ### Step 3b: Rewrite Vault Links
 
 After the folder move, run:
@@ -179,7 +197,8 @@ If `SESSION_STATUS.md` is absent at the root (e.g., already archived), note it a
 
 Stage and commit all archive changes onto the **owning branch** (change branch for single-PR; tracker branch for Feature Branch Chain) as ONE commit:
 
-1. `git add` the merged main spec(s) (Step 2), the moved change folder (Step 3),
+1. `git add` the merged main spec(s) (Step 2), the moved change folder (Step 3)
+   with its `review-summary.md` (Step 3a),
    the regenerated `openspec/map.md` (Step 3b), and the moved `SESSION_STATUS.md`
    (Step 3c).
 2. Create ONE commit with subject `chore(archive): archive {change-name}`
@@ -199,6 +218,7 @@ Stage and commit all archive changes onto the **owning branch** (change branch f
 Confirm:
 - [ ] Main specs updated correctly
 - [ ] Change folder moved to archive
+- [ ] `review-summary.md` holds the unchanged output captured in Step 1b
 - [ ] `archon map --check` passed after the move (Step 3b)
 - [ ] Archive contains all artifacts (proposal, specs, design, tasks, SESSION_STATUS.md)
 - [ ] `SESSION_STATUS.md` no longer exists at the repo root
@@ -240,6 +260,7 @@ Return to the orchestrator:
 - design.md ✅
 - tasks.md ✅ ({N}/{N} tasks complete)
 - SESSION_STATUS.md ✅ (moved from root)
+- review-summary.md ✅
 
 ### Source of Truth Updated
 The following specs now reflect the new behavior:

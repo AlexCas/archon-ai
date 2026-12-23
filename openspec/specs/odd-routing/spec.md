@@ -1,6 +1,6 @@
 # odd-routing Specification
 
-<!-- [[odd-routing]] · [[odd-role-workers]] · [[odd-feature-route]] · Gherkin: [odd-routing.feature](odd-routing.feature) -->
+<!-- [[odd-routing]] · [[odd-role-workers]] · [[odd-feature-route]] · [[odd-review]] · Gherkin: [odd-routing.feature](odd-routing.feature) -->
 
 ## Purpose
 
@@ -121,15 +121,14 @@ Scenario: Passing resume test allows small
 ### Requirement: Route by Size
 
 Small work MUST run inline on the leader. Large work MUST take the [[odd-feature-route]]
-by default (`openspec/changes/{name}/feature.md`, no `state.yaml`, no phases). Large work
-MUST take the existing SDD route (phases, preflight including the 800-line PR review
-budget, Vague Request Guard, Human Review Gate) only when: (i) the change already has a
-`state.yaml`; (ii) the user explicitly asks for SDD; or (iii) the work is high-risk
-(security, permissions, data loss, shared contracts). A change
-with `state.yaml` MUST stay on SDD; a folder with only `feature.md` is on the feature
-route. `archon route` MAY be used as a helper but MUST NOT be required before acting.
-`track: fast` MUST be used only on explicit user request.
-(Previously: all large work took the SDD route.)
+by default (`openspec/changes/{name}/feature.md`, no `state.yaml`, no phases), including
+high-risk work (security, permissions, data loss, shared contracts), which MUST then pass
+a high-tier `archon review` ([[odd-review]]) before Close. Large work MUST take the SDD
+route (phases, preflight including the 800-line PR review budget, Vague Request Guard,
+Human Review Gate) only when: (i) the change already has a `state.yaml`; or (ii) the user
+explicitly asks for SDD. A change with `state.yaml` MUST stay on SDD; a folder with only
+`feature.md` is on the feature route. `archon route` MAY be used as a helper but MUST NOT
+be required before acting. `track: fast` MUST be used only on explicit user request.
 
 #### Scenario: Small work runs inline
 
@@ -146,7 +145,7 @@ Scenario: Small work runs inline
 ```gherkin
 @happy
 Scenario: Large work takes the feature route
-  Given authorized, non-high-risk work classified large with no existing change
+  Given authorized work classified large with no existing change
   When the leader routes it
   Then it creates openspec/changes/{name}/feature.md and no state.yaml
 ```
@@ -162,15 +161,25 @@ Scenario: In-flight or requested SDD stays on SDD
   And fast is not selected unless the user explicitly asked for it
 ```
 
-#### Scenario: High-risk large work stays on SDD
+#### Scenario: High-risk large work stays on the feature route behind a high-tier review
+
+```gherkin
+@happy
+Scenario: High-risk large work stays on the feature route behind a high-tier review
+  Given authorized large work changing permission handling and no state.yaml
+  When the leader routes it
+  Then it takes the feature route
+  And Close requires a passing high-tier archon review verdict
+```
+
+#### Scenario: High-risk work cannot close without review
 
 ```gherkin
 @security @error
-Scenario: High-risk large work stays on SDD
-  Given authorized large work changing permission handling
-  When the leader routes it
-  Then it MUST NOT take the feature route
-  And the SDD route with its gates applies
+Scenario: High-risk work cannot close without review
+  Given high-risk feature-route work with no passing, unburned high-tier verdict
+  When the leader would close the change
+  Then it MUST NOT close without a passing verdict or, when no candidate can be frozen, the user's explicit decision
 ```
 
 ### Requirement: Delegate Only for a Named Reason

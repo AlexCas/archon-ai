@@ -60,6 +60,10 @@ all (neither track has a judge phase in its sequence — see [[harness-workflow]
    - Resolved track == `full` and `size` is `substantial` or `unknown` (including
      absent/empty, which reads as `unknown`) → tier **requires judge**.
    - Resolved track == `full` and `size: small` → tier is **skip-eligible**.
+4. Run `archon review assess --change {change-name} --json`. It can only raise the
+   tier: a non-zero exit or `tier: high` (including `candidate: none`) → tier
+   **requires judge**. `passive` and `medium` MUST NOT lower or skip a tier that
+   already requires judge. `judge.enabled: false` still wins in Step 0b.
 
 #### Step 0b: Judge Flag Gate
 
@@ -144,7 +148,7 @@ Capture the verdict from the subagent's output:
 are non-blocking notes — surface them in the report but do NOT fail the gate on them.
 
 Note: `judgment-day` is NOT invoked. The SDD path uses this single focused review only.
-`judgment-day` remains a standalone opt-in the user may invoke outside the SDD pipeline.
+`judgment-day` is deprecated, never a verdict: its result does not stand in for this review.
 
 ### Step 3: Mutation Testing Gate (conditional)
 
@@ -321,4 +325,4 @@ If blocked:
 - Mutation testing and the Playwright E2E gate run ONLY after the single judge review passes. Overall `pass` requires the single judge review AND every enabled gate to pass.
 - The Playwright gate executes the specs generated from Gherkin `.feature` files; it never authors product code.
 - Each retry cycle counts as ONE attempt regardless of how many sub-steps (apply → verify → judge) it contains.
-- `judgment-day` is a standalone opt-in skill — it is NOT invoked by the SDD judge path. Users may invoke it independently outside the SDD pipeline.
+- `judgment-day` is deprecated, never a verdict. It is NOT invoked by the SDD judge path; `archon review` replaces it.

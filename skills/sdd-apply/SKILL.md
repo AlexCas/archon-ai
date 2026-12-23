@@ -177,7 +177,7 @@ produced by `sdd-spec`:
 3. Map Gherkin steps to Playwright actions/assertions against `playwright.base_url`.
    Keep the scenario name identical so failures trace back to the `.feature`.
 4. Do NOT execute the suite here — generation only. Execution happens in the judge
-   phase (`harness-judge` Playwright gate), after verify and judgment-day.
+   phase (`harness-judge` Playwright gate), after verify and the single judge review.
 
 Treat the generated specs as part of this work unit's diff (commit them with the
 behavior they cover). If `playwright.enabled: false`, skip this step entirely.

@@ -21,13 +21,20 @@ Feature: Gherkin specs and Playwright web testing
     Then a Playwright spec is generated in the configured test_dir
     And the suite is not executed during apply
 
-  @web
-  Scenario: Playwright gate runs after judgment-day passes
+  # Requirement: Playwright execution after verify and judge
+  @happy
+  Scenario: Playwright gate runs after the judge review passes
     Given playwright.enabled is true
-    And judgment-day has passed for the change
+    And the single archon-judge review has passed for the change
     When the judge phase evaluates gates
     Then the Playwright suite is executed
     And a failing scenario produces a fail verdict that enters the re-apply loop
+
+  @security @edge
+  Scenario: judgment-day pass does not open the Playwright gate
+    Given playwright.enabled is true and only judgment-day reported pass
+    When the judge phase evaluates gates
+    Then the system MUST NOT treat the judge review as passed
 
   Scenario: Playwright gate skipped when disabled
     Given playwright.enabled is false

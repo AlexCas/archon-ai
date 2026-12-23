@@ -85,3 +85,49 @@ func TestWorkUnitCommitsSkill_FeatureRouteRelationship(t *testing.T) {
 		}
 	}
 }
+
+func TestSkills_ReviewIntegration(t *testing.T) {
+	cases := []struct {
+		skill string
+		want  []string
+		ban   []string
+	}{
+		{"judgment-day", []string{
+			`description: "Deprecated: use archon review.`,
+			"> **Deprecated.** Use `archon review`.",
+			"never a review verdict",
+		}, nil},
+		{"harness-judge", []string{
+			"archon review assess --change {change-name} --json",
+			"non-zero exit or `tier: high` (including `candidate: none`)",
+			"MUST NOT lower or skip",
+			"deprecated, never a verdict",
+		}, []string{"standalone opt-in"}},
+		{"sdd-archive", []string{
+			"archon review summary --change {change-name}",
+			"BEFORE Step 2",
+			"review-summary.md",
+			"never copy anything from `.archon/reviews/`",
+			"does not gate the archive",
+		}, nil},
+		{"sdd-apply", []string{"after verify and the single judge review"}, []string{"after verify and judgment-day"}},
+	}
+	for _, c := range cases {
+		t.Run(c.skill, func(t *testing.T) {
+			data, err := fs.ReadFile(FS, c.skill+"/SKILL.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(string(data), w) {
+					t.Errorf("missing %q", w)
+				}
+			}
+			for _, b := range c.ban {
+				if strings.Contains(string(data), b) {
+					t.Errorf("still contains %q", b)
+				}
+			}
+		})
+	}
+}

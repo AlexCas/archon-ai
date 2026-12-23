@@ -28,9 +28,30 @@ import (
 )
 
 func main() {
-	if err := newRootCmd(os.Stdout, os.Stderr).Execute(); err != nil {
-		os.Exit(1)
+	if code := exitCode(os.Stderr, newRootCmd(os.Stdout, os.Stderr).Execute()); code != 0 {
+		os.Exit(code)
 	}
+}
+
+// exitError carries a specific process exit code; any other error exits 1.
+type exitError struct {
+	Code int
+	Err  error
+}
+
+func (e *exitError) Error() string { return e.Err.Error() }
+func (e *exitError) Unwrap() error { return e.Err }
+
+func exitCode(stderr io.Writer, err error) int {
+	var ee *exitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ee):
+		fmt.Fprintln(stderr, ee.Err)
+		return ee.Code
+	}
+	return 1
 }
 
 func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
@@ -57,6 +78,7 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 		newRouteCmd(stdout, stderr),
 		newSkillRegistryCmd(stdout, stderr),
 		newWorkflowCmd(stdout, stderr),
+		newReviewCmd(stdout, stderr),
 	)
 
 	return root
