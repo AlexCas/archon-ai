@@ -17,17 +17,26 @@ type Touch struct {
 	raws   []string
 }
 
+// gitErrorReason starts every reason for content that git could not read once
+// the candidate was frozen. Such a candidate is high, never an error or a pass.
+const gitErrorReason = "git error after freezing: "
+
 func normPath(p string) string { return strings.ToLower(strings.ReplaceAll(p, `\`, "/")) }
 
 // touchedPaths lists every path the candidate changes: deletions, both sides
 // of renames and copies, and the in-repository target of a new symlink. The
 // second result lists why the candidate is not fully assessable.
 func touchedPaths(g *runner, base, tree, excl string) ([]Touch, []string, error) {
+	var reasons []string
 	raw, err := g.out("diff-tree", "-r", "-z", "--raw", "--no-abbrev", "-M", "-C", base, tree, "--", ".", excl)
 	if err != nil {
-		return nil, nil, err
+		// Rename detection reads blobs a partial clone may lack; trees suffice here.
+		reasons = append(reasons, gitErrorReason+"rename detection")
+		raw, err = g.out("diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames", base, tree, "--", ".", excl)
 	}
-	var reasons []string
+	if err != nil {
+		return nil, append(reasons, gitErrorReason+"list of touched paths"), nil
+	}
 	seen := map[string]*Touch{}
 	add := func(t Touch) {
 		if old, ok := seen[t.Path]; ok {
@@ -64,7 +73,8 @@ func touchedPaths(g *runner, base, tree, excl string) ([]Touch, []string, error)
 		}
 		target, err := g.out("cat-file", "blob", meta[3])
 		if err != nil {
-			return nil, nil, err
+			reasons = append(reasons, gitErrorReason+"symlink target of "+p)
+			continue
 		}
 		target = strings.ReplaceAll(target, `\`, "/")
 		dest := path.Join(path.Dir(strings.ReplaceAll(p, `\`, "/")), target)

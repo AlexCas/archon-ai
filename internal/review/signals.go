@@ -34,10 +34,11 @@ var addedID = map[string]string{catData: "data.added", catSecurity: "sec.added",
 	catConc: "conc.added", catDelivery: "delivery.added"}
 
 // scanAdded runs the signal table plus the configured signals over the added
-// lines of every existing touched path. Output is capped; a hit-cap reason
-// makes the candidate not fully assessable.
-func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hit, []string, error) {
+// lines of every existing touched path. Output is capped; a hit-cap or
+// git-error reason makes the candidate not fully assessable.
+func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hit, []string) {
 	var hits []Hit
+	var reasons []string
 	total, paths := 0, 0
 	for _, t := range touched {
 		seen := map[string]bool{}
@@ -49,19 +50,20 @@ func scanAdded(g *runner, base, tree string, touched []Touch, cfg *Config) ([]Hi
 		}
 		for _, raw := range t.raws {
 			if paths++; paths > maxScanPaths {
-				return hits, []string{fmt.Sprintf("content scan: more than %d paths", maxScanPaths)}, nil
+				return hits, append(reasons, fmt.Sprintf("content scan: more than %d paths", maxScanPaths))
 			}
 			out, err := g.out("diff-tree", "-p", "-r", "-U0", "--no-renames", base, tree, "--", ":(literal)"+raw)
 			if err != nil {
-				return nil, nil, err
+				reasons = append(reasons, gitErrorReason+"content of "+raw)
+				continue
 			}
 			if total += len(out); total > maxScanBytes {
-				return hits, []string{fmt.Sprintf("content scan: diff larger than %d bytes", maxScanBytes)}, nil
+				return hits, append(reasons, fmt.Sprintf("content scan: diff larger than %d bytes", maxScanBytes))
 			}
 			scanPatch(out, cfg, hit)
 		}
 	}
-	return hits, nil, nil
+	return hits, reasons
 }
 
 // scanPatch reports the signals on the added lines of one file's patch. The

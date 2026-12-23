@@ -105,7 +105,7 @@ func Diff(dir string, o Options) (string, error) {
 	c := f.Candidate
 	patch, err := f.g.out("diff-tree", "-p", "-M", c.Base, c.Tree, "--", ".", f.excl)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("the patch cannot be read; in a partial clone, fetch the missing objects first: %w", err)
 	}
 	return DiffDataLabel + patch, nil
 }
@@ -383,7 +383,7 @@ func assessReasons(g *runner, base, tree, excl string) []string {
 	rs := shallowReasons(g)
 	raw, err := g.out("diff-tree", "-r", "--raw", "-z", "--no-abbrev", "--no-renames", base, tree, "--", ".", excl)
 	if err != nil {
-		return append(rs, "git error after freezing: "+err.Error())
+		return append(rs, gitErrorReason+err.Error())
 	}
 	for _, t := range splitZ(raw) {
 		if f := strings.Fields(t); strings.HasPrefix(t, ":") && len(f) > 1 && (f[0] == ":160000" || f[1] == "160000") {

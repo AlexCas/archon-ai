@@ -83,10 +83,10 @@ func assessIn(f *frozen, change, requested string, cfg *Config) (*Report, error)
 		if err != nil {
 			return nil, err
 		}
-		hits, scanReasons, err := scanAdded(f.g, f.Candidate.Base, f.Candidate.Tree, touched, cfg)
-		if err != nil {
-			return nil, err
+		if touched == nil {
+			touched = []Touch{}
 		}
+		hits, scanReasons := scanAdded(f.g, f.Candidate.Base, f.Candidate.Tree, touched, cfg)
 		reasons = append(append(reasons, scanReasons...), f.Reasons...)
 		sort.Strings(reasons)
 		reasons = slices.Compact(reasons)

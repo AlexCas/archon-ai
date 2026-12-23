@@ -60,3 +60,10 @@ the candidate (corrupt index, unreadable file) panicked instead of being reporte
 with a failing test first, together with a record written over the size cap that could not be
 read back. **No judge has reviewed this last fix.** The three retries are used, so the change is
 blocked until the user decides whether to judge it again or accept it.
+
+## Judge round 5 (approved by the user): FAIL, corrected
+
+The round 4 fixes held, with no false pass, crash or regression found. One spec requirement was
+unmet: in a partial clone that lacks a base blob, `assess` failed instead of giving tier high.
+It is fixed with a failing test first; `diff` still fails there and says to fetch the objects.
+**No judge has reviewed this last fix.**

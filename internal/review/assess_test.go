@@ -82,6 +82,45 @@ func TestAssessTierRaiseOnlyAndPassive(t *testing.T) {
 	}
 }
 
+// A partial clone can lack the base blobs: the candidate freezes, but its
+// content cannot be read.
+func TestMissingBaseBlobIsHighNotAnError(t *testing.T) {
+	r, _ := seeded(t)
+	r.Write("old.txt", "one\n")
+	r.Commit("old")
+	blob := r.Git("rev-parse", "HEAD:old.txt")
+	r.Git("checkout", "-q", "-b", "feat")
+	r.Write("old.txt", "two\n")
+	r.Write("run.sh", "rm -rf build\n")
+	r.Commit("change")
+	if err := os.Remove(filepath.Join(r.Dir, ".git", "objects", blob[:2], blob[2:])); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Assess(r.Dir, "", Options{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := strings.Join(rep.FullyAssessable.Reasons, ";")
+	if rep.Tier != High || !rep.Freezable.Value || !strings.Contains(reasons, "git error after freezing") {
+		t.Fatalf("tier %s, reasons %q", rep.Tier, reasons)
+	}
+	if !strings.Contains(paths(rep.Touched), "old.txt") || len(rep.Categories) == 0 || rep.Categories[0].ID != catData {
+		t.Fatalf("readable evidence was lost: %+v %+v", rep.Touched, rep.Categories)
+	}
+	mustStart(t, r, StartOptions{})
+	for _, l := range Plan(High) {
+		if err := RecordLens(r.Dir, "c1", l, lensJSON(l)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v := verdictOf(t, r); v != VPass {
+		t.Fatalf("a full lens set earned %s", v)
+	}
+	if _, err := Diff(r.Dir, Options{}); err == nil || !strings.Contains(err.Error(), "fetch the missing objects") {
+		t.Fatalf("diff hint: %v", err)
+	}
+}
+
 func TestValidateChange(t *testing.T) {
 	for _, bad := range []string{"../../etc", "a/b", `a\b`, "..", ".hidden", "", "a b", "-x", "a..b", "a.."} {
 		if ValidateChange(bad) == nil {
