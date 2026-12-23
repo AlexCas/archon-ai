@@ -53,6 +53,14 @@ func TestConfigRejectsWithYAMLPath(t *testing.T) {
 
 func manyItems(n int) string { return "[" + strings.TrimSuffix(strings.Repeat("a,", n), ",") + "]" }
 
+func TestConfigRejectsGlobsThatNeverMatch(t *testing.T) {
+	for _, g := range []string{"./billing/**", "billing/", "a//b", "a/../b", ""} {
+		if _, err := parse(t, "review: {add: {data: {paths: ['"+g+"']}}}\n"); !errors.Is(err, ErrConfig) {
+			t.Errorf("%q accepted: %v", g, err)
+		}
+	}
+}
+
 func TestConfigAddRaisesTierAndEmptyKeepsDefaults(t *testing.T) {
 	c, err := parse(t, "review:\n  add:\n    data:\n      paths: ['billing/**']\n    security: {paths: []}\n")
 	if err != nil {

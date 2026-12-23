@@ -49,7 +49,7 @@ func TestSignalAlternatives(t *testing.T) {
 		"await Promise.all(jobs)":    "conc.sync",
 	}
 	for line, id := range cases {
-		if !slices.ContainsFunc(signals, func(s signal) bool { return s.id == id && s.re.MatchString("+"+line) }) {
+		if !slices.ContainsFunc(signals, func(s signal) bool { return s.id == id && s.re.MatchString(line) }) {
 			t.Errorf("%s did not match %q", id, line)
 		}
 	}
@@ -92,6 +92,23 @@ func TestAssessScansCaseVariantsAndPlusPlusLines(t *testing.T) {
 		}
 		if rep.Tier != High {
 			t.Errorf("%s: tier %s", name, rep.Tier)
+		}
+	}
+}
+
+func TestAnchoredSignalsMatchTheLineContent(t *testing.T) {
+	r, _ := seeded(t)
+	r.Write(".archon/config.yaml", "review: {add: {data: {signals: ['^GRANT ', 'ALL;$']}}}\n")
+	r.Commit("config")
+	r.Git("checkout", "-q", "-b", "feat")
+	for _, body := range []string{"GRANT x TO y\n", "REVOKE ALL;\r\n"} {
+		r.Write("n.txt", body)
+		rep, err := Assess(r.Dir, "", Options{}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Tier != High {
+			t.Errorf("%q: tier %s", body, rep.Tier)
 		}
 	}
 }

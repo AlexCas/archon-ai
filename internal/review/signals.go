@@ -76,6 +76,8 @@ func scanPatch(patch string, cfg *Config, hit func(cat, id string)) {
 		if !inHunk || !strings.HasPrefix(line, "+") {
 			continue
 		}
+		// Patterns see the file's own line, so ^ and $ mean what they say.
+		line = strings.TrimSuffix(line[1:], "\r")
 		for _, s := range signals {
 			if s.re.MatchString(line) {
 				hit(s.cat, s.id)

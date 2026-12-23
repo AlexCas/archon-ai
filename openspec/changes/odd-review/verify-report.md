@@ -43,3 +43,12 @@ failing test first:
 Also fixed: findings JSON without a `findings` key, or with a repeated key, is rejected; a
 deleted test no longer counts as a regression test. Accepted limit: an unstaged submodule move
 is not seen until it is staged.
+
+## Judge round 3: FAIL, corrected
+
+The round 2 fixes held. One false pass was found and fixed with a failing test first: a
+configured signal anchored with `^` was matched against the patch line including its `+`, so it
+never fired (`$` missed CRLF files in the same way).
+
+Also fixed: globs that can never match (`./x`, `x/`, `a//b`) are rejected, and a worktree file
+that cannot be inspected is an error instead of being treated as deleted.

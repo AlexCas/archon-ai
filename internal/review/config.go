@@ -150,5 +150,10 @@ func badGlob(g string) string {
 	case strings.ContainsAny(g, "\\[]{}\x00"):
 		return "unsupported glob syntax"
 	}
+	for _, seg := range strings.Split(g, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return "glob has an empty, . or .. segment and can never match"
+		}
+	}
 	return ""
 }

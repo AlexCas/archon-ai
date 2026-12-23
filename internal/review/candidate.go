@@ -5,12 +5,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode"
 )
 
@@ -244,7 +246,9 @@ func worktreeTree(g *runner, excl string) (string, []string, error) {
 		}
 		fi, err := os.Lstat(filepath.Join(g.root, filepath.FromSlash(p)))
 		switch {
-		case err != nil: // removed from the worktree
+		case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR): // removed from the worktree
+		case err != nil:
+			return err
 		case fi.Mode()&os.ModeSymlink != 0:
 			target, err := os.Readlink(filepath.Join(g.root, filepath.FromSlash(p)))
 			if err != nil {
