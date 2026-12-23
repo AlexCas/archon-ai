@@ -4,4 +4,4 @@
 - **Route**: feature
 - **Feature document**: openspec/changes/archon-close/feature.md
 - **Branch**: claude/project-thread-jsaujv
-- **Next step**: high-tier `archon review`, then `archon close`
+- **Next step**: second `archon review` cycle, then `archon close`

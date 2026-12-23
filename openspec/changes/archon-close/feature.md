@@ -22,18 +22,21 @@ Branch: `claude/project-thread-jsaujv` (from `master` at e77b9ac). Delivery: pus
 
 - T1 (S1, S2, S3) inline, done. The command. Test-first exception: the package tests were written with the code, not before it; removing each of seven gates or safeguards by hand made a test fail. GREEN: `go test ./internal/closing ./cmd/archon`. Commit ed50397.
 - T2 (S1, S2, S3, S4) inline, done. Rules, main specs, README and the root files. RED: the pinned sentences were missing from both harnesses. GREEN: `go test ./internal/initcmd`. Commit 92fd50c.
+- T3 (S2, S3) inline, done. Findings of the first review cycle, which failed: the session file of another change was staged, resuming an interrupted close shifted links twice and skipped the gates, and an ignored session file blocked every retry. Also fixed: hidden list styles, an unfilled risk line, symlinked records, and the link rewriter in `internal/mapgen/`, which broke links inside the moved folder. RED: the new checks failed. GREEN: `go test ./internal/closing ./internal/mapgen ./internal/route ./cmd/archon`. Commit f1a4521.
 
 ## Result
 
-- Changed: `archon close --change NAME` closes a feature-route change. It lists everything that is missing, writes `report.md`, archives the folder and stages the closing commit. `feature.md` has a new Result section, the report is the pull request body, and small changes are documented by their commit body.
+- Changed: `archon close --change NAME` closes a feature-route change. It lists everything that is missing, writes `report.md`, archives the folder and stages the closing commit. `feature.md` has a new Result section, the report is the pull request body, and small changes are documented by their commit body. Archiving a change no longer breaks the links between its own files.
 - Why: closing was a manual list of steps that nothing checked, and the record of what a change did depended on the agent remembering to write it.
 - Tested: the whole Go suite, except two `internal/tui` tests that fail only when run as root; each gate of the command; this change is closed with the command itself.
 - Not tested: a real agent session following the new rules, and Windows.
 
 ## Next step
 
-High-tier `archon review`, then `archon close`.
+Second `archon review` cycle, after the one correction, then `archon close`.
 
 ## Log
 
 - L1 (2026-12-23, verbatim): "Partiendo de como esta archon actualmente. Que podemos hacer para mantener su rol de arnes haciendo que solicite unicamente intervencion humana cuando sea necesario, documente lo que hace en cada change y se agilicen los cambios"
+- 2026-12-23: the first `archon review` cycle (4 lenses, 5 blocking findings on 3 distinct defects, 14 advisory) failed, recorded verbatim. `archon-verifier` is not installed in this session, so general-purpose agents ran the lenses with the exact prompts.
+- 2026-12-23: the scope now includes `internal/mapgen/` and `internal/route/`, because the command depends on both and the first had a defect that every close would hit.
