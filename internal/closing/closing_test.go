@@ -163,7 +163,6 @@ func TestCloseRefusesUnfinishedWork(t *testing.T) {
 		want string
 	}{
 		"pending task":       {sub("inline, done", "inline, pending"), "T1 is pending, not done"},
-		"unreadable task":    {sub("- T1 (S1, S2) inline, done", "- [ ] T1: do it"), "T1 cannot be read"},
 		"no tasks":           {sub("- T1", "- Work"), "no `- T1 (S1)"},
 		"repeated task":      {sub("## Result", "- T1 (S1) inline, done. Commit abcdef1.\n\n## Result"), "T1 appears twice"},
 		"uncovered spec":     {sub("(S1, S2)", "(S1)"), "no task covers S2"},
@@ -174,17 +173,6 @@ func TestCloseRefusesUnfinishedWork(t *testing.T) {
 		"result placeholder": {sub("Not tested: nothing else.", "Not tested: TODO"), "`- Not tested: ...`"},
 		"no risk":            {sub("- Risk: low.", "- Low risk."), "- Risk: low|medium|high"},
 		"unfilled risk":      {sub("- Risk: low.", "- Risk: low|medium|high."), "- Risk: low|medium|high"},
-		"numbered task":      {sub("## Result", "1. T2 (S2) inline, pending.\n\n## Result"), "T2 cannot be read"},
-		"plus task":          {sub("## Result", "+ T2 pending\n\n## Result"), "T2 cannot be read"},
-		"prefixed task":      {sub("## Result", "- Task T2 pending\n\n## Result"), "T2 cannot be read"},
-		"heading task":       {sub("## Result", "### T2: later\n\n## Result"), "T2 cannot be read"},
-		"star spec":          {sub("## Scope", "* S3: more\n\n## Scope"), "no task covers S3"},
-		"indented spec":      {sub("## Scope", "  - S3: more\n\n## Scope"), "no task covers S3"},
-		"link task":          {sub("## Result", "- [T2] (S2) inline, pending.\n\n## Result"), "T2 cannot be read"},
-		"empty box task":     {sub("## Result", "- [] T2 pending\n\n## Result"), "T2 cannot be read"},
-		"table task":         {sub("## Result", "| T2 | S2 | pending |\n\n## Result"), "T2 cannot be read"},
-		"plain task":         {sub("## Result", "T2 (S2) inline, pending.\n\n## Result"), "T2 cannot be read"},
-		"checked task":       {sub("## Result", "- [x] T2 (S2) inline, done.\n\n## Result"), "T2 cannot be read"},
 		"two risks":          {sub("- Risk: low. Reason.", "- Risk: low. Reason.\n- Risk: high. Auth."), "more than one Risk line"},
 		"no specs":           {sub("- S1:", "- One:"), "cites S1"},
 		"repeated section":   {sub("## Log", "## Tasks\n\n## Log"), `two "## Tasks"`},
@@ -273,7 +261,7 @@ func TestCloseSessionFile(t *testing.T) {
 	r.Git("rm", "-q", "--cached", "SESSION_STATUS.md")
 	r.Write(".gitignore", "/SESSION_STATUS.md\n")
 	r.Commit("chore: ignore the session")
-	r.Write("SESSION_STATUS.md", "Active change: `login-fix`\n")
+	r.Write("SESSION_STATUS.md", "Active change: `login-fix`.\n")
 	if _, err := run(r, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -422,6 +410,7 @@ func TestCloseFailureRestoresEverything(t *testing.T) {
 func TestCloseAfterAKilledRun(t *testing.T) {
 	r := changeRepo(t, "low", nil)
 	r.Write(".archon/closing/login-fix/feature.md", "original\n")
+	r.Write(dest+"/feature.md", "unfinished\n")
 	if err := os.RemoveAll(filepath.Join(r.Dir, "openspec/changes/login-fix")); err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +418,7 @@ func TestCloseAfterAKilledRun(t *testing.T) {
 	if !errors.Is(err, ErrNotReady) {
 		t.Fatal(err)
 	}
-	wantAll(t, err.Error(), "git reset", "move .archon/closing/login-fix back to openspec/changes/login-fix")
+	wantAll(t, err.Error(), "git reset", "delete "+dest+",", "archon map", "move .archon/closing/login-fix back to openspec/changes/login-fix")
 
 	// A finished close that could not delete its backup is not an interrupted one.
 	r = changeRepo(t, "low", nil)
@@ -474,9 +463,12 @@ func TestUnstageRestoresTheIndex(t *testing.T) {
 func TestCloseKeepsTheUsersReport(t *testing.T) {
 	r := changeRepo(t, "low", nil)
 	r.Write("openspec/changes/login-fix/report.md", "my notes\n")
-	if _, err := run(r, nil); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "report.md already exists") {
-		t.Errorf("%v", err)
+	r.Write("openspec/changes/login-fix/SESSION_STATUS.md", "my notes\n")
+	_, err := run(r, nil)
+	if !errors.Is(err, ErrNotReady) {
+		t.Fatal(err)
 	}
+	wantAll(t, err.Error(), "report.md already exists", "SESSION_STATUS.md already exists")
 	wantAll(t, read(t, r, "openspec/changes/login-fix/report.md"), "my notes")
 }
 
@@ -544,10 +536,80 @@ func TestClosedKeepsOrderAndNewlines(t *testing.T) {
 	}
 }
 
+func filled(text string) string {
+	return strings.NewReplacer("RISK", "low", "STATUS", "done", "SHA", "abcdef1").Replace(text)
+}
+
 func TestSectionsIgnoreCodeBlocks(t *testing.T) {
-	text := strings.NewReplacer("RISK", "low", "STATUS", "done", "SHA", "abcdef1", "## Scope\n", "```text\n## Tasks\n- S9: sample\n```\n\n## Scope\n",
-		"## Result\n", "```text\n- T9 (S1) inline, pending.\n```\n\n## Result\n").Replace(doc)
+	text := filled(doc) + "\n```text\n## Tasks\n- T9 pending\n```\n"
 	if _, problems := parseDocument(text); len(problems) != 0 {
 		t.Error(problems)
+	}
+	text = strings.Replace(filled(doc), "## Log\n", "## Log\n\n```go test``` ok\n\n## Extra\n", 1)
+	if d, _ := parseDocument(text); d.end["Log"] == len(d.lines) {
+		t.Error("a code span was read as an open fence")
+	}
+}
+
+// Only the documented lines are accepted: whatever else is written in a section
+// that gates the close is refused, so no style can hide unfinished work.
+func TestOnlyDocumentedLinesPass(t *testing.T) {
+	add := map[string][]string{
+		"## Result": { // appended to Tasks
+			"- [ ] T2a (S1) inline, pending.", "- t2 (S1) inline, pending.", "- [ ] T-2 later", "- pending: T2 (S1)", "- [todo] T2 (S1)",
+			"- WIP T2", "- Step T2 (S1)", "- [ ] write docs", "* write docs", "write docs", "### Later", "| T2 | pending |",
+			"  - [ ] write docs", "```go test``` ok\n- T2 (S1) inline, pending.\n```go test``` ok", "```\n- T2 (S1) inline, pending.\n```",
+		},
+		"## Scope": { // appended to Spec
+			"- s3: a", "- S3a: b", "- Req S3: a", "- S-3: a", "- (new) S3: a", "- [new] S3: a", "* S3: a", "1. S3: a", "### S3", "```\n- S3: a\n```",
+		},
+		"## Tasks": { // appended to Scope
+			"- **Risk**: high", "- Risk: High. x", "- Risk: high, x", "* Risk: high. x", "  - Risk: high. x", "- risk: high.", "- Risk: high. Auth.", "```\n- Risk: high.\n```",
+		},
+	}
+	for next, lines := range add {
+		for _, l := range lines {
+			if _, problems := parseDocument(strings.Replace(filled(doc), next, l+"\n\n"+next, 1)); len(problems) == 0 {
+				t.Errorf("accepted before %q: %q", next, l)
+			}
+		}
+	}
+	ok := strings.NewReplacer(
+		"## Scope", "- Assumption: they use the web.\n\nThe source is a ticket.\n\n## Scope",
+		"## Result", "  More evidence for T1.\n\n## Result",
+	).Replace(filled(doc))
+	if _, problems := parseDocument(ok); len(problems) != 0 {
+		t.Error(problems)
+	}
+}
+
+func TestCloseWarnsAboutASiblingsLink(t *testing.T) {
+	r := changeRepo(t, "low", nil)
+	r.Write("openspec/changes/other/n.md", "[x](../login-fix/feature.md) [old](nowhere.md)\n")
+	r.Commit("docs: other")
+	res, err := run(r, nil)
+	if err != nil || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "../login-fix/feature.md") {
+		t.Errorf("%+v, %v", res, err)
+	}
+}
+
+func TestCloseKeepsLinkTargets(t *testing.T) {
+	r := changeRepo(t, "low", func(s string) string { return s + "- [root](../../../README.md) [changes](../) [me](feature.md)\n" })
+	r.Write("openspec/README.md", "another\n")
+	r.Commit("docs: readme")
+	if _, err := run(r, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantAll(t, read(t, r, dest+"/feature.md"), "[root](../../../../README.md) [changes](../..) [me](feature.md)")
+}
+
+func TestCloseRefusesTrackedFilesTheArchiveWouldIgnore(t *testing.T) {
+	r := changeRepo(t, "low", nil)
+	r.Write(".gitignore", "*.log\n")
+	r.Write("openspec/changes/login-fix/test.log", "ok\n")
+	r.Git("add", "-f", "openspec/changes/login-fix/test.log")
+	r.Commit("chore: evidence")
+	if _, err := run(r, nil); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "test.log is ignored by git") {
+		t.Errorf("%v", err)
 	}
 }

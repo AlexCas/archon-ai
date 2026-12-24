@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -100,9 +102,19 @@ func (c *closer) exists(rel string) bool {
 
 // locate checks that the change folder is there and says where it went if not.
 func (c *closer) locate() error {
+	archived, err := c.archives()
+	if err != nil {
+		return err
+	}
 	if c.exists(c.backup) { // a finished close renames it before deleting it
-		return fmt.Errorf("%w: an earlier close was interrupted; run `git reset -- openspec %s`, delete the folder of %s in openspec/changes/archive, if any, and move %s back to %s",
-			ErrNotReady, sessionFile, c.o.Change, c.backup, c.old)
+		unfinished := ""
+		for _, a := range archived {
+			if tracked, err := c.git.run("ls-tree", "HEAD", "--", a); err == nil && tracked == "" {
+				unfinished += "delete " + a + ", "
+			}
+		}
+		return fmt.Errorf("%w: an earlier close was interrupted; run `git reset -- openspec %s`, %smove %s back to %s, and run `archon map`",
+			ErrNotReady, sessionFile, unfinished, c.backup, c.old)
 	}
 	fi, err := os.Lstat(c.abs(c.old))
 	if err == nil && fi.IsDir() {
@@ -114,16 +126,21 @@ func (c *closer) locate() error {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	archived, err := mapgen.ArchivedChangeNames(c.dir)
-	if err != nil {
-		return err
-	}
-	for _, a := range slices.Backward(archived) {
-		if a.Name == c.o.Change {
-			return fmt.Errorf("%w: %s is already archived in openspec/changes/archive/%s", ErrUsage, c.o.Change, a.Dir)
-		}
+	if len(archived) > 0 {
+		return fmt.Errorf("%w: %s is already archived in %s", ErrUsage, c.o.Change, archived[len(archived)-1])
 	}
 	return fmt.Errorf("%w: no folder %s", ErrUsage, c.old)
+}
+
+// archives lists the archived folders that carry the name of the change.
+func (c *closer) archives() (out []string, err error) {
+	all, err := mapgen.ArchivedChangeNames(c.dir)
+	for _, a := range all {
+		if a.Name == c.o.Change {
+			out = append(out, "openspec/changes/archive/"+a.Dir)
+		}
+	}
+	return out, err
 }
 
 // check collects every reason the change cannot be closed, and loads the
@@ -144,6 +161,9 @@ func (c *closer) check(res *Result) error {
 	if fi, err := os.Lstat(c.abs("openspec/changes/archive")); err == nil && !fi.IsDir() {
 		problems = append(problems, "openspec/changes/archive is not a folder")
 	}
+	if fi, err := os.Lstat(c.abs("openspec/map.md")); err == nil && !fi.Mode().IsRegular() {
+		problems = append(problems, "openspec/map.md is not a regular file")
+	}
 	files, err := c.checkFiles()
 	if err != nil {
 		return err
@@ -154,7 +174,11 @@ func (c *closer) check(res *Result) error {
 		return err
 	}
 	problems = append(problems, branch...)
-	for _, p := range c.git.ignored("openspec/map.md", res.Archive+"/feature.md", res.Archive+"/report.md", res.Archive+"/review-summary.md") {
+	ignored, err := c.git.ignored(c.old, res.Archive)
+	if err != nil {
+		return err
+	}
+	for _, p := range ignored {
 		problems = append(problems, p+" is ignored by git, so the closing commit would miss it")
 	}
 	c.review, err = reviewOf(c.dir, c.o.Change)
@@ -200,7 +224,7 @@ func (c *closer) checkFiles() (problems []string, err error) {
 		}
 		return nil
 	})
-	for _, name := range []string{"report.md", "review-summary.md"} {
+	for _, name := range []string{"report.md", "review-summary.md", sessionFile} {
 		if fi, err := os.Lstat(filepath.Join(root, name)); err == nil && fi.Mode().IsRegular() {
 			problems = append(problems, name+" already exists and the close writes it; rename it")
 		}
@@ -233,6 +257,16 @@ func (c *closer) archive(res *Result) (err error) {
 	if err != nil {
 		return err
 	}
+	before, err := mapgen.Check(c.dir)
+	if err != nil {
+		return err
+	}
+	// Ctrl-C must not leave the change half moved: the close takes a moment, and
+	// a git call that the signal stops is a failure like any other.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
+
 	var undo []func() error
 	defer func() {
 		if err == nil {
@@ -282,7 +316,11 @@ func (c *closer) archive(res *Result) (err error) {
 		return err
 	}
 	undo = append(undo, func() error { return os.Rename(c.abs(c.backup), c.abs(c.old)) })
-	undo = append(undo, func() error { return os.RemoveAll(c.abs(res.Archive)) })
+	undo = append(undo, func() error {
+		err := os.RemoveAll(c.abs(res.Archive))
+		_ = os.Remove(c.abs(path.Dir(res.Archive))) // only if the close created it: git keeps no empty folder
+		return err
+	})
 	if err := os.CopyFS(c.abs(res.Archive), os.DirFS(c.abs(c.backup))); err != nil {
 		return err
 	}
@@ -297,7 +335,7 @@ func (c *closer) archive(res *Result) (err error) {
 	if err := keep("openspec/map.md"); err != nil {
 		return err
 	}
-	if err := c.relink(res); err != nil {
+	if err := c.relink(res, before); err != nil {
 		return err
 	}
 	own := []string{c.old, res.Archive, "openspec/map.md"}
@@ -347,9 +385,9 @@ func (c *closer) writeRecords(dest, report string) error {
 
 // relink adapts the relative links to the new location, regenerates the map and
 // warns about the links that do not resolve afterwards.
-func (c *closer) relink(res *Result) error {
+func (c *closer) relink(res *Result, before []mapgen.Issue) error {
 	rel := func(p string) string { return strings.TrimPrefix(p, "openspec/") }
-	if err := mapgen.RewriteMove(c.dir, rel(c.old), rel(res.Archive)); err != nil {
+	if err := mapgen.Relocate(c.dir, rel(c.old), rel(res.Archive)); err != nil {
 		return err
 	}
 	if err := mapgen.Generate(c.dir); err != nil {
@@ -359,8 +397,8 @@ func (c *closer) relink(res *Result) error {
 	if err != nil {
 		return err
 	}
-	for _, i := range issues { // only what this close can have broken
-		if strings.HasPrefix(filepath.ToSlash(i.File), res.Archive+"/") || strings.Contains(i.Detail, "changes/"+c.o.Change+"/") {
+	for _, i := range issues { // not the ones the project already had
+		if !slices.Contains(before, i) {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s: %s", i.File, i.Kind, i.Detail))
 		}
 	}

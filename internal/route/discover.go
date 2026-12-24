@@ -64,7 +64,7 @@ func ParseActiveChange(text string) (string, bool) {
 	scanner := bufio.NewScanner(strings.NewReader(text))
 	for scanner.Scan() {
 		if m := activeChangeRe.FindStringSubmatch(scanner.Text()); m != nil {
-			if name := strings.TrimSpace(m[1]); name != "" {
+			if name := strings.TrimRight(m[1], "."); name != "" {
 				return name, true
 			}
 		}

@@ -2,6 +2,7 @@ package closing
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,8 +13,12 @@ import (
 
 type gitRunner struct{ dir string }
 
+func (g gitRunner) command(args ...string) *exec.Cmd {
+	return exec.Command("git", append([]string{"-C", g.dir, "--no-pager", "-c", "core.quotePath=false", "-c", "color.ui=false"}, args...)...)
+}
+
 func (g gitRunner) run(args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", g.dir, "--no-pager", "-c", "core.quotePath=false", "-c", "color.ui=false"}, args...)...)
+	cmd := g.command(args...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -114,12 +119,27 @@ func (g gitRunner) unstage(paths ...string) error {
 	return err
 }
 
-// ignored lists the given paths that git would leave out of the commit.
-func (g gitRunner) ignored(paths ...string) (out []string) {
-	for _, p := range paths {
-		if _, err := g.run("check-ignore", "-q", "--", p); err == nil {
-			out = append(out, p)
-		}
+// ignored lists the archived paths that git would leave out of the commit: the
+// map, the files the close writes, and every file of the change that it does
+// not ignore today.
+func (g gitRunner) ignored(old, dest string) ([]string, error) {
+	files, err := g.lines("ls-files", "--cached", "--others", "--exclude-standard", "--", old)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	paths := []string{"openspec/map.md", dest + "/report.md", dest + "/review-summary.md"}
+	for _, f := range files {
+		paths = append(paths, dest+strings.TrimPrefix(f, old))
+	}
+	cmd := g.command("check-ignore", "-z", "--stdin")
+	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00"))
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 { // none is ignored
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("git check-ignore: %w", err)
+	}
+	return strings.Split(strings.TrimRight(string(out), "\x00"), "\x00"), nil
 }

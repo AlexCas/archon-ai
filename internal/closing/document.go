@@ -12,11 +12,12 @@ var (
 	sections   = []string{"Spec", "Scope", "Tasks", "Result", "Next step", "Log"}
 	resultKeys = []string{"Changed", "Why", "Tested", "Not tested"}
 
-	// Any line that starts with an id counts, whatever its list style, so an
-	// unusual one cannot hide a task; a task must then match taskLine exactly.
-	itemMark    = `^\W*(?:\d+[.)]\W*)?(?:[xX]\]\W*)?(?i:task\W+|requirement\W+)?`
-	specLike    = regexp.MustCompile(itemMark + `(S\d+)\b`)
-	taskLike    = regexp.MustCompile(itemMark + `(T\d+)\b`)
+	specLine    = regexp.MustCompile(`^- \**(S\d+)\**(?:[:.]| \()`)
+	specNote    = regexp.MustCompile(`^- Assumption\b`)
+	hiddenID    = regexp.MustCompile(`^\W*S\d`)
+	listItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)]|#+|\|)(?:\s|$)`)
+	riskLike    = regexp.MustCompile(`(?i)^\W*risk\b`)
+	taskID      = regexp.MustCompile(`\bT\d+\b`)
 	riskLine    = regexp.MustCompile(`^- Risk: (low|medium|high)(?:\.|$)`)
 	taskLine    = regexp.MustCompile(`^- (T\d+) \(([^)]+)\) (?:inline|delegated[^,]*), ([a-z ]+)(?:\.|$)`)
 	specRef     = regexp.MustCompile(`^S(\d+)(?:-S?(\d+))?$`)
@@ -39,20 +40,17 @@ type document struct {
 type taskCommit struct{ task, sha string }
 
 // parseDocument reads feature.md and returns every reason it is not ready to
-// be closed, so the leader can fix them in one pass.
+// be closed, so the leader can fix them in one pass. In the sections that gate
+// the close only the documented lines are accepted: guessing which other lines
+// are unfinished work would always miss some.
 func parseDocument(text string) (*document, []string) {
 	d := &document{crlf: strings.Contains(text, "\r\n"), start: map[string]int{}, end: map[string]int{}}
 	d.lines = strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), "\n")
 	problems := d.findSections()
 	has := func(name string) bool { _, ok := d.start[name]; return ok }
 	specs := map[string]bool{} // id -> covered by a task
-	for _, l := range d.prose("Spec") {
-		if m := specLike.FindStringSubmatch(l); m != nil {
-			specs[m[1]] = false
-		}
-	}
-	if has("Spec") && len(specs) == 0 {
-		problems = append(problems, "## Spec has no `- S1: ...` requirement")
+	if has("Spec") {
+		problems = append(problems, d.readSpecs(specs)...)
 	}
 	if has("Scope") {
 		problems = append(problems, d.checkRisk()...)
@@ -82,6 +80,9 @@ func (d *document) findSections() (problems []string) {
 	fence, open := "", ""
 	for i, l := range d.lines {
 		t, inside := strings.TrimSpace(l), fence != ""
+		if strings.HasPrefix(t, "```") && strings.Contains(strings.TrimLeft(t, "`"), "`") {
+			t = "" // a code span, not a fence
+		}
 		for _, f := range []string{"```", "~~~"} {
 			if strings.HasPrefix(t, f) && (fence == "" || fence == f) {
 				if fence == "" {
@@ -117,9 +118,46 @@ func (d *document) findSections() (problems []string) {
 	return problems
 }
 
+// code reports the code blocks of a section that gates the close.
+func (d *document) code(name string) []string {
+	if slices.Contains(d.fenced[d.start[name]:d.end[name]], true) {
+		return []string{"## " + name + " has a code block, which could hide work; move it to the Log"}
+	}
+	return nil
+}
+
+func (d *document) readSpecs(specs map[string]bool) []string {
+	problems := d.code("Spec")
+	for _, l := range d.prose("Spec") {
+		if m := specLine.FindStringSubmatch(l); m != nil {
+			specs[m[1]] = false
+			continue
+		}
+		topItem := listItem.MatchString(l) && !strings.HasPrefix(l, " ") && !strings.HasPrefix(l, "\t")
+		if topItem && !specNote.MatchString(l) || hiddenID.MatchString(l) {
+			problems = append(problems, fmt.Sprintf("## Spec has a line that is neither `- S1: ...` nor `- Assumption: ...`: %q", short(l)))
+		}
+	}
+	if len(specs) == 0 {
+		problems = append(problems, "## Spec has no `- S1: ...` requirement")
+	}
+	return problems
+}
+
+func short(l string) string {
+	l = strings.TrimSpace(l)
+	if r := []rune(l); len(r) > 60 {
+		return string(r[:60]) + "..."
+	}
+	return l
+}
+
 func (d *document) checkRisk() []string {
-	found := 0
+	found, problems := 0, d.code("Scope")
 	for _, l := range d.prose("Scope") {
+		if riskLike.MatchString(l) && !riskLine.MatchString(l) {
+			problems = append(problems, fmt.Sprintf("the Risk line must be `- Risk: low|medium|high. ...`: %q", short(l)))
+		}
 		if m := riskLine.FindStringSubmatch(l); m != nil {
 			found++
 			d.highRisk = d.highRisk || m[1] == "high"
@@ -127,30 +165,35 @@ func (d *document) checkRisk() []string {
 	}
 	switch found {
 	case 0:
-		return []string{"## Scope has no `- Risk: low|medium|high. ...` line"}
+		return append(problems, "## Scope has no `- Risk: low|medium|high. ...` line")
 	case 1:
-		return nil
+		return problems
 	}
-	return []string{"## Scope has more than one Risk line"}
+	return append(problems, "## Scope has more than one Risk line")
 }
 
 func (d *document) checkTasks(specs map[string]bool) (problems []string) {
+	problems = d.code("Tasks")
 	seen := map[string]bool{}
 	for _, l := range d.prose("Tasks") {
-		like := taskLike.FindStringSubmatch(l)
-		if like == nil {
+		m := taskLine.FindStringSubmatch(l)
+		if m == nil {
+			indented := strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")
+			if strings.TrimSpace(l) == "" || indented && !listItem.MatchString(l) { // more evidence of the task above
+				continue
+			}
+			id := taskID.FindString(l)
+			if id != "" {
+				seen[id] = true
+			}
+			problems = append(problems, fmt.Sprintf("## Tasks has a line that is not `- T1 (S1) inline, done. <evidence>. Commit <sha>.`: %q", short(l)))
 			continue
 		}
-		id := like[1]
+		id := m[1]
 		if seen[id] {
 			problems = append(problems, id+" appears twice in ## Tasks")
 		}
 		seen[id] = true
-		m := taskLine.FindStringSubmatch(l)
-		if m == nil {
-			problems = append(problems, fmt.Sprintf("%s cannot be read; write `- %s (S1) inline, done. <evidence>. Commit <sha>.`", id, id))
-			continue
-		}
 		refs, err := expandRefs(m[2])
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", id, err))
