@@ -558,10 +558,10 @@ func TestOnlyDocumentedLinesPass(t *testing.T) {
 		"## Result": { // appended to Tasks
 			"- [ ] T2a (S1) inline, pending.", "- t2 (S1) inline, pending.", "- [ ] T-2 later", "- pending: T2 (S1)", "- [todo] T2 (S1)",
 			"- WIP T2", "- Step T2 (S1)", "- [ ] write docs", "* write docs", "write docs", "### Later", "| T2 | pending |",
-			"  - [ ] write docs", "```go test``` ok\n- T2 (S1) inline, pending.\n```go test``` ok", "```\n- T2 (S1) inline, pending.\n```",
+			"  - [ ] write docs", "  T3 (S1) inline, pending.", "  **T3** (S1) inline, pending.", "  [ ] docs", "  > - T3 pending", "```go test``` ok\n- T2 (S1) inline, pending.\n```go test``` ok", "```\n- T2 (S1) inline, pending.\n```",
 		},
 		"## Scope": { // appended to Spec
-			"- s3: a", "- S3a: b", "- Req S3: a", "- S-3: a", "- (new) S3: a", "- [new] S3: a", "* S3: a", "1. S3: a", "### S3", "```\n- S3: a\n```",
+			"- s3: a", "- S3a: b", "- Req S3: a", "- S-3: a", "- (new) S3: a", "- [new] S3: a", "* S3: a", "1. S3: a", "### S3", "**Requirement S3**: a", "Requirement S3: a", " - Add logout too", "> - logout", "```\n- S3: a\n```",
 		},
 		"## Tasks": { // appended to Scope
 			"- **Risk**: high", "- Risk: High. x", "- Risk: high, x", "* Risk: high. x", "  - Risk: high. x", "- risk: high.", "- Risk: high. Auth.", "```\n- Risk: high.\n```",

@@ -14,7 +14,8 @@ var (
 
 	specLine    = regexp.MustCompile(`^- \**(S\d+)\**(?:[:.]| \()`)
 	specNote    = regexp.MustCompile(`^- Assumption\b`)
-	hiddenID    = regexp.MustCompile(`^\W*S\d`)
+	hiddenID    = regexp.MustCompile(`(?i)^\W*(?:requirement\s+|req\s+)?S-?\d`)
+	hiddenTask  = regexp.MustCompile(`^\s*(?:\[.?\]|>|\W*T-?\d)`)
 	listItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)]|#+|\|)(?:\s|$)`)
 	riskLike    = regexp.MustCompile(`(?i)^\W*risk\b`)
 	taskID      = regexp.MustCompile(`\bT\d+\b`)
@@ -133,7 +134,8 @@ func (d *document) readSpecs(specs map[string]bool) []string {
 			specs[m[1]] = false
 			continue
 		}
-		topItem := listItem.MatchString(l) && !strings.HasPrefix(l, " ") && !strings.HasPrefix(l, "\t")
+		indent := len(l) - len(strings.TrimLeft(l, " \t"))
+		topItem := listItem.MatchString(l) && indent < 2 && !strings.HasPrefix(l, "\t") || strings.HasPrefix(l, ">")
 		if topItem && !specNote.MatchString(l) || hiddenID.MatchString(l) {
 			problems = append(problems, fmt.Sprintf("## Spec has a line that is neither `- S1: ...` nor `- Assumption: ...`: %q", short(l)))
 		}
@@ -179,7 +181,7 @@ func (d *document) checkTasks(specs map[string]bool) (problems []string) {
 		m := taskLine.FindStringSubmatch(l)
 		if m == nil {
 			indented := strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")
-			if strings.TrimSpace(l) == "" || indented && !listItem.MatchString(l) { // more evidence of the task above
+			if strings.TrimSpace(l) == "" || indented && !listItem.MatchString(l) && !hiddenTask.MatchString(l) { // more evidence of the task above
 				continue
 			}
 			id := taskID.FindString(l)
