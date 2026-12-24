@@ -296,7 +296,7 @@ be granted automatically.
 The leader MUST close with `archon close --change {name}`, never by hand. The command MUST refuse,
 listing every reason at once and writing nothing: an unfinished or unreadable task, a requirement no
 task covers, a recorded commit that is not on the branch, an incomplete `## Result`, a missing risk
-line, a default branch, staged files, a path git ignores, a symlink or an existing `report.md` in the folder, or a review that the risk or the tier requires and has not passed. For an
+line, a default branch, staged files, a path git ignores, a symlink or an existing record in the folder, or a review that the risk or the tier requires and has not passed. For an
 escalated review or no candidate it MUST need `--decision` with the user's words, record them verbatim, and
 reject `--decision` in any other case. Then it MUST write `review-summary.md` (content defined by
 [[odd-review]] "Archived Review Summary"; the SDD-route equivalent is [[sdd-archive]] "Archived Review
@@ -305,6 +305,11 @@ to `openspec/changes/archive/YYYY-MM-DD-{name}/` together with a matching `SESSI
 regenerate `openspec/map.md`, and stage only those paths. It MUST NOT commit. Any failure MUST leave the
 project as it was. A `SESSION_STATUS.md` of another change MUST be neither moved nor staged.
 `sdd-archive` MUST NOT be used for the feature route.
+
+In Spec, Scope and Tasks the command MUST accept only the documented lines and refuse the rest instead of
+skipping it: Tasks holds task lines and their indented continuation, top-level Spec items are `- S1: ...` or
+`- Assumption: ...`, and none of the three holds a code block. Links in and to the moved folder MUST keep
+their target or be reported.
 
 #### Scenario: Close moves the folder in the last commit
 
@@ -326,6 +331,16 @@ Scenario: Close lists everything that is missing
   Given a feature.md with a pending task and a Result without "Not tested"
   When the leader runs archon close
   Then it exits non-zero, names both reasons and writes nothing
+```
+
+#### Scenario: An undocumented task line is refused
+
+```gherkin
+@error
+Scenario: An undocumented task line is refused
+  Given a feature.md whose tasks are done, plus the line "- [ ] write docs" in Tasks
+  When the leader runs archon close
+  Then it exits non-zero, quotes that line and writes nothing
 ```
 
 #### Scenario: A failed close changes nothing

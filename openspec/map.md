@@ -47,6 +47,7 @@ this preamble is authored prose and is preserved across every regeneration. See
 | Change | Phase | Status |
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
+| [archon-close](changes/archon-close/feature.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 

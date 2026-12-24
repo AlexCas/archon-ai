@@ -181,6 +181,12 @@ Feature: ODD feature route
     Then it exits non-zero, names both reasons and writes nothing
 
   @error
+  Scenario: An undocumented task line is refused
+    Given a feature.md whose tasks are done, plus the line "- [ ] write docs" in Tasks
+    When the leader runs archon close
+    Then it exits non-zero, quotes that line and writes nothing
+
+  @error
   Scenario: A failed close changes nothing
     Given a change that is ready to close and an index.lock left by another git process
     When the leader runs archon close
