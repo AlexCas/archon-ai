@@ -188,19 +188,14 @@ func Resolve(srcPath, link string) (target string, ok bool) {
 	return target, true
 }
 
-// Rewrite recomputes every relative link in md so it still resolves to the
-// same absolute target after the containing file moves from oldDir to
-// newDir (slash-separated paths relative to a common root). Only matched
-// link spans found OUTSIDE fenced code blocks / inline code spans are
-// edited; wikilinks, absolute URLs, and link-like syntax used as a
+// rewrite recomputes the relative links in md so they still resolve to the
+// same absolute target after the containing file moves from oldDir to newDir
+// (slash-separated paths relative to a common root). accept receives the
+// current and the recomputed target, and only the links it approves change.
+// Only matched link spans found OUTSIDE fenced code blocks / inline code spans
+// are edited; wikilinks, absolute URLs, and link-like syntax used as a
 // documentation example inside code regions are left byte-identical.
-func Rewrite(md, oldDir, newDir string) string {
-	return rewriteIf(md, oldDir, newDir, func(string, string) bool { return true })
-}
-
-// rewriteIf is Rewrite limited to the links that accept approves, given the
-// current and the recomputed target.
-func rewriteIf(md, oldDir, newDir string, accept func(target, newTarget string) bool) string {
+func rewrite(md, oldDir, newDir string, accept func(target, newTarget string) bool) string {
 	masked := maskCodeRegions(md)
 
 	var b strings.Builder

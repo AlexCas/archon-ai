@@ -48,17 +48,18 @@ type Result struct {
 }
 
 type closer struct {
-	dir     string
-	o       Options
-	git     gitRunner
-	old     string // openspec/changes/{name}
-	backup  string // where the original folder waits until the close succeeds
-	date    string
-	session bool // SESSION_STATUS.md points to this change
+	dir    string
+	o      Options
+	git    gitRunner
+	old    string // openspec/changes/{name}
+	backup string // where the original folder waits until the close succeeds
+	done   string // the backup once it is only rubbish
+	date   string
 
 	// Set by check, used by archive.
-	doc    *document
-	review reviewState
+	doc     *document
+	review  reviewState
+	session bool // SESSION_STATUS.md points to this change
 }
 
 // Close checks the change and, unless o.Check is set, archives and stages it.
@@ -73,7 +74,7 @@ func Close(dir string, o Options) (*Result, error) {
 		return nil, fmt.Errorf("%w: --decision must be one line of at most 2000 bytes", ErrUsage)
 	}
 	c := &closer{dir: dir, o: o, git: gitRunner{dir}, old: "openspec/changes/" + o.Change,
-		backup: ".archon/closing/" + o.Change, date: o.Now.Format(time.DateOnly)}
+		backup: ".archon/closing/" + o.Change, done: ".archon/closing/" + o.Change + ".done", date: o.Now.Format(time.DateOnly)}
 	if err := c.locate(); err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func Close(dir string, o Options) (*Result, error) {
 		return res, nil
 	}
 	if err := c.archive(res); err != nil {
-		return nil, fmt.Errorf("nothing was archived: %w", err)
+		return nil, err
 	}
 	return res, nil
 }
@@ -99,9 +100,9 @@ func (c *closer) exists(rel string) bool {
 
 // locate checks that the change folder is there and says where it went if not.
 func (c *closer) locate() error {
-	if c.exists(c.backup) { // only a killed close leaves it
-		return fmt.Errorf("%w: an earlier close was interrupted; delete its unfinished folder in openspec/changes/archive, if any, and move %s back to %s",
-			ErrNotReady, c.backup, c.old)
+	if c.exists(c.backup) { // a finished close renames it before deleting it
+		return fmt.Errorf("%w: an earlier close was interrupted; run `git reset -- openspec %s`, delete the folder of %s in openspec/changes/archive, if any, and move %s back to %s",
+			ErrNotReady, sessionFile, c.o.Change, c.backup, c.old)
 	}
 	fi, err := os.Lstat(c.abs(c.old))
 	if err == nil && fi.IsDir() {
@@ -143,16 +144,19 @@ func (c *closer) check(res *Result) error {
 	if fi, err := os.Lstat(c.abs("openspec/changes/archive")); err == nil && !fi.IsDir() {
 		problems = append(problems, "openspec/changes/archive is not a folder")
 	}
-	for _, name := range []string{"feature.md", "report.md", "review-summary.md", sessionFile} {
-		if fi, err := os.Lstat(c.abs(c.old + "/" + name)); err == nil && !fi.Mode().IsRegular() {
-			problems = append(problems, name+" is not a regular file") // writing would follow a link
-		}
+	files, err := c.checkFiles()
+	if err != nil {
+		return err
 	}
+	problems = append(problems, files...)
 	branch, err := c.git.checkBranch()
 	if err != nil {
 		return err
 	}
 	problems = append(problems, branch...)
+	for _, p := range c.git.ignored("openspec/map.md", res.Archive+"/feature.md", res.Archive+"/report.md", res.Archive+"/review-summary.md") {
+		problems = append(problems, p+" is ignored by git, so the closing commit would miss it")
+	}
 	c.review, err = reviewOf(c.dir, c.o.Change)
 	if err != nil {
 		return err
@@ -168,27 +172,58 @@ func (c *closer) check(res *Result) error {
 	if len(problems) > 0 {
 		return fmt.Errorf("%w:\n- %s", ErrNotReady, strings.Join(problems, "\n- "))
 	}
-	return c.checkOtherWork(res)
-}
-
-// checkOtherWork warns about uncommitted files the closing commit leaves out.
-func (c *closer) checkOtherWork(res *Result) error {
+	if err := c.findSession(res); err != nil {
+		return err
+	}
 	own := []string{c.old}
-	if fi, err := os.Lstat(c.abs(sessionFile)); err == nil && fi.Mode().IsRegular() {
-		b, err := os.ReadFile(c.abs(sessionFile))
-		if err != nil {
-			return err
-		}
-		name, _ := route.ParseActiveChange(string(b))
-		if c.session = name == c.o.Change; c.session {
-			own = append(own, sessionFile)
-		}
+	if c.session {
+		own = append(own, sessionFile)
 	}
 	dirty, err := c.git.uncommitted(own...)
 	if len(dirty) > 0 {
 		res.Warnings = append(res.Warnings, "uncommitted files stay out of the closing commit; commit them first if they belong to the change: "+strings.Join(dirty, ", "))
 	}
 	return err
+}
+
+// checkFiles reports what cannot be archived as it is: links, which would point
+// elsewhere one level deeper, and files the close would overwrite.
+func (c *closer) checkFiles() (problems []string, err error) {
+	root := c.abs(c.old)
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			rel, _ := filepath.Rel(root, p)
+			problems = append(problems, filepath.ToSlash(rel)+" is not a regular file")
+		}
+		return nil
+	})
+	for _, name := range []string{"report.md", "review-summary.md"} {
+		if fi, err := os.Lstat(filepath.Join(root, name)); err == nil && fi.Mode().IsRegular() {
+			problems = append(problems, name+" already exists and the close writes it; rename it")
+		}
+	}
+	return problems, err
+}
+
+// findSession sets c.session when SESSION_STATUS.md points to this change.
+func (c *closer) findSession(res *Result) error {
+	fi, err := os.Lstat(c.abs(sessionFile))
+	if errors.Is(err, fs.ErrNotExist) || err == nil && !fi.Mode().IsRegular() {
+		return nil
+	}
+	b, err := os.ReadFile(c.abs(sessionFile))
+	if err != nil {
+		return err
+	}
+	name, ok := route.ParseActiveChange(string(b))
+	if !ok {
+		res.Warnings = append(res.Warnings, sessionFile+" names no active change, so it stays where it is")
+	}
+	c.session = name == c.o.Change
+	return nil
 }
 
 // archive builds the archived folder from a copy, while the original waits in
@@ -203,11 +238,15 @@ func (c *closer) archive(res *Result) (err error) {
 		if err == nil {
 			return
 		}
+		var failed []error
 		for _, f := range slices.Backward(undo) {
-			if uerr := f(); uerr != nil {
-				err = fmt.Errorf("%w; and the project could not be restored: %v", err, uerr)
-			}
+			failed = append(failed, f())
 		}
+		if uerr := errors.Join(failed...); uerr != nil {
+			err = fmt.Errorf("the close failed and the project could not be fully restored; the original folder is in %s or %s: %w; restoring: %v", c.old, c.backup, err, uerr)
+			return
+		}
+		err = fmt.Errorf("nothing was archived: %w", err)
 	}()
 	// keep restores a file that the close replaces or removes.
 	keep := func(rel string) error {
@@ -227,6 +266,9 @@ func (c *closer) archive(res *Result) (err error) {
 		return nil
 	}
 
+	if err := os.RemoveAll(c.abs(c.done)); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(c.abs(path.Dir(c.backup)), 0o755); err != nil {
 		return err
 	}
@@ -248,10 +290,7 @@ func (c *closer) archive(res *Result) (err error) {
 		return err
 	}
 	if c.session {
-		if err := keep(sessionFile); err != nil {
-			return err
-		}
-		if err := c.moveSession(res.Archive); err != nil {
+		if err := c.copySession(res.Archive); err != nil {
 			return err
 		}
 	}
@@ -262,15 +301,28 @@ func (c *closer) archive(res *Result) (err error) {
 		return err
 	}
 	own := []string{c.old, res.Archive, "openspec/map.md"}
-	if c.session {
-		own = append(own, sessionFile)
-	}
+	undo = append(undo, func() error { return c.git.unstage(append(own, sessionFile)...) })
 	if err := c.git.stage(own...); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(c.abs(c.backup)); err != nil {
-		res.Warnings = append(res.Warnings, "delete "+c.backup+" by hand: "+err.Error())
-		return nil
+	if c.session {
+		if _, err := c.git.run("rm", "-q", "--cached", "--ignore-unmatch", "--", sessionFile); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(c.abs(c.backup), c.abs(c.done)); err != nil {
+		return err
+	}
+
+	// The archive is complete and staged: from here on nothing is undone, and
+	// what is left to delete has a copy in the archive.
+	if c.session {
+		if err := os.Remove(c.abs(sessionFile)); err != nil {
+			res.Warnings = append(res.Warnings, "delete "+sessionFile+" by hand: "+err.Error())
+		}
+	}
+	if err := os.RemoveAll(c.abs(c.done)); err != nil {
+		res.Warnings = append(res.Warnings, "delete "+c.done+" by hand: "+err.Error())
 	}
 	return dropBackupDir()
 }
@@ -317,15 +369,13 @@ func (c *closer) relink(res *Result) error {
 
 var nextStep = regexp.MustCompile(`(?m)^(- \*\*Next step\*\*:).*$`)
 
-// moveSession moves SESSION_STATUS.md into the archived folder.
-func (c *closer) moveSession(dest string) error {
+// copySession copies SESSION_STATUS.md into the archived folder. The original
+// goes last, so an interrupted close never holds its only copy.
+func (c *closer) copySession(dest string) error {
 	b, err := os.ReadFile(c.abs(sessionFile))
 	if err != nil {
 		return err
 	}
 	b = nextStep.ReplaceAll(b, []byte("$1 delivery"))
-	if err := os.WriteFile(c.abs(dest+"/"+sessionFile), b, 0o644); err != nil {
-		return err
-	}
-	return os.Remove(c.abs(sessionFile))
+	return os.WriteFile(c.abs(dest+"/"+sessionFile), b, 0o644)
 }

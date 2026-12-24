@@ -44,8 +44,8 @@ func ReadState(root, changeName string) (phase, status string) {
 }
 
 // activeChangeRe parses a "Active change:" field from SESSION_STATUS.md,
-// tolerant of markdown bold/spacing drift (e.g. "**Active change**: foo").
-var activeChangeRe = regexp.MustCompile(`(?i)\*{0,2}active change\*{0,2}\s*:\**\s*([A-Za-z0-9._-]+)`)
+// tolerant of markdown bold, code and spacing drift (e.g. "**Active change**: foo").
+var activeChangeRe = regexp.MustCompile(`(?i)\*{0,2}active change\*{0,2}\s*:[\s*` + "`" + `]*([A-Za-z0-9._-]+)`)
 
 // readActiveChangeFromSessionStatus parses the "Active change:" field from
 // SESSION_STATUS.md at the repo root (fsys root). Returns ("", false) when

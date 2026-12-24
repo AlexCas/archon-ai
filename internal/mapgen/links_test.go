@@ -103,11 +103,11 @@ func TestResolve(t *testing.T) {
 func TestRewrite_OneLevelDeeper(t *testing.T) {
 	md := "See [spec](../../specs/bar/spec.md) and [[archon-map]].\n"
 
-	got := Rewrite(md, "changes/foo", "changes/archive/2026-01-01-foo")
+	got := rewriteAll(md, "changes/foo", "changes/archive/2026-01-01-foo")
 	want := "See [spec](../../../specs/bar/spec.md) and [[archon-map]].\n"
 
 	if got != want {
-		t.Errorf("Rewrite() = %q, want %q", got, want)
+		t.Errorf("rewriteAll() = %q, want %q", got, want)
 	}
 }
 
@@ -118,27 +118,31 @@ func TestRewrite_PreservesLinksInCodeRegions(t *testing.T) {
 		"```\n\n" +
 		"Inline: `[link](../../specs/baz/spec.md)`.\n"
 
-	got := Rewrite(md, "changes/foo", "changes/archive/2026-01-01-foo")
+	got := rewriteAll(md, "changes/foo", "changes/archive/2026-01-01-foo")
 
 	if !strings.Contains(got, "[spec](../../../specs/bar/spec.md)") {
-		t.Errorf("Rewrite() = %q, want prose link depth-shifted", got)
+		t.Errorf("rewriteAll() = %q, want prose link depth-shifted", got)
 	}
 	if !strings.Contains(got, "Example: [link](../../specs/foo/spec.md)") {
-		t.Errorf("Rewrite() = %q, want fenced-code link byte-identical", got)
+		t.Errorf("rewriteAll() = %q, want fenced-code link byte-identical", got)
 	}
 	if !strings.Contains(got, "Inline: `[link](../../specs/baz/spec.md)`.") {
-		t.Errorf("Rewrite() = %q, want inline-code link byte-identical", got)
+		t.Errorf("rewriteAll() = %q, want inline-code link byte-identical", got)
 	}
 }
 
 func TestRewrite_LeavesWikilinksByteIdentical(t *testing.T) {
 	md := "Implements [[alpha]] and [[beta|Beta]]; see [proposal](../proposal.md).\n"
 
-	got := Rewrite(md, "changes/foo/specs/x", "changes/archive/2026-01-01-foo/specs/x")
+	got := rewriteAll(md, "changes/foo/specs/x", "changes/archive/2026-01-01-foo/specs/x")
 
 	for _, want := range []string{"[[alpha]]", "[[beta|Beta]]"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("Rewrite() = %q, wikilink %q not byte-identical", got, want)
+			t.Errorf("rewriteAll() = %q, wikilink %q not byte-identical", got, want)
 		}
 	}
+}
+
+func rewriteAll(md, oldDir, newDir string) string {
+	return rewrite(md, oldDir, newDir, func(string, string) bool { return true })
 }

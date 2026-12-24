@@ -45,13 +45,11 @@ func newCloseCmd(stdout, stderr io.Writer) *cobra.Command {
 				return closeErr(err)
 			}
 			res, err := closing.Close(dir, closing.Options{Change: change, Decision: decision, Check: check, Now: time.Now()})
-			if res != nil {
-				for _, w := range res.Warnings {
-					fmt.Fprintf(stderr, "Warning: %s\n", w)
-				}
-			}
 			if err != nil {
 				return closeErr(err)
+			}
+			for _, w := range res.Warnings {
+				fmt.Fprintf(stderr, "Warning: %s\n", w)
 			}
 			if check {
 				fmt.Fprintf(stdout, "Ready to close %s; nothing was written.\n", change)

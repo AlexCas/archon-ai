@@ -103,3 +103,23 @@ func (g gitRunner) stage(paths ...string) error {
 	_, err := g.run(args...)
 	return err
 }
+
+// unstage puts the index entries of the given paths back to HEAD.
+func (g gitRunner) unstage(paths ...string) error {
+	staged, err := g.lines(append([]string{"diff", "--cached", "--name-only", "--no-renames", "--"}, paths...)...)
+	if err != nil || len(staged) == 0 {
+		return err
+	}
+	_, err = g.run(append([]string{"reset", "-q", "--"}, paths...)...)
+	return err
+}
+
+// ignored lists the given paths that git would leave out of the commit.
+func (g gitRunner) ignored(paths ...string) (out []string) {
+	for _, p := range paths {
+		if _, err := g.run("check-ignore", "-q", "--", p); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}

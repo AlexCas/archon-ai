@@ -296,7 +296,7 @@ be granted automatically.
 The leader MUST close with `archon close --change {name}`, never by hand. The command MUST refuse,
 listing every reason at once and writing nothing: an unfinished or unreadable task, a requirement no
 task covers, a recorded commit that is not on the branch, an incomplete `## Result`, a missing risk
-line, a default branch, staged files, or a review that the risk or the tier requires and has not passed. For an
+line, a default branch, staged files, a path git ignores, a symlink or an existing `report.md` in the folder, or a review that the risk or the tier requires and has not passed. For an
 escalated review or no candidate it MUST need `--decision` with the user's words, record them verbatim, and
 reject `--decision` in any other case. Then it MUST write `review-summary.md` (content defined by
 [[odd-review]] "Archived Review Summary"; the SDD-route equivalent is [[sdd-archive]] "Archived Review

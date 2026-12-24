@@ -180,6 +180,12 @@ func TestCloseRefusesUnfinishedWork(t *testing.T) {
 		"heading task":       {sub("## Result", "### T2: later\n\n## Result"), "T2 cannot be read"},
 		"star spec":          {sub("## Scope", "* S3: more\n\n## Scope"), "no task covers S3"},
 		"indented spec":      {sub("## Scope", "  - S3: more\n\n## Scope"), "no task covers S3"},
+		"link task":          {sub("## Result", "- [T2] (S2) inline, pending.\n\n## Result"), "T2 cannot be read"},
+		"empty box task":     {sub("## Result", "- [] T2 pending\n\n## Result"), "T2 cannot be read"},
+		"table task":         {sub("## Result", "| T2 | S2 | pending |\n\n## Result"), "T2 cannot be read"},
+		"plain task":         {sub("## Result", "T2 (S2) inline, pending.\n\n## Result"), "T2 cannot be read"},
+		"checked task":       {sub("## Result", "- [x] T2 (S2) inline, done.\n\n## Result"), "T2 cannot be read"},
+		"two risks":          {sub("- Risk: low. Reason.", "- Risk: low. Reason.\n- Risk: high. Auth."), "more than one Risk line"},
 		"no specs":           {sub("- S1:", "- One:"), "cites S1"},
 		"repeated section":   {sub("## Log", "## Tasks\n\n## Log"), `two "## Tasks"`},
 	}
@@ -267,11 +273,18 @@ func TestCloseSessionFile(t *testing.T) {
 	r.Git("rm", "-q", "--cached", "SESSION_STATUS.md")
 	r.Write(".gitignore", "/SESSION_STATUS.md\n")
 	r.Commit("chore: ignore the session")
-	r.Write("SESSION_STATUS.md", "Active change: login-fix\n")
+	r.Write("SESSION_STATUS.md", "Active change: `login-fix`\n")
 	if _, err := run(r, nil); err != nil {
 		t.Fatal(err)
 	}
 	wantAll(t, read(t, r, dest+"/SESSION_STATUS.md"), "login-fix")
+
+	r = changeRepo(t, "low", nil)
+	r.Write("SESSION_STATUS.md", "no pointer\n")
+	r.Commit("chore: session")
+	if res, err := run(r, nil); err != nil || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "names no active change") {
+		t.Errorf("%+v, %v", res, err)
+	}
 
 	// An ignored file of another change must not reach git add.
 	r = changeRepo(t, "low", nil)
@@ -408,15 +421,63 @@ func TestCloseFailureRestoresEverything(t *testing.T) {
 
 func TestCloseAfterAKilledRun(t *testing.T) {
 	r := changeRepo(t, "low", nil)
-	if err := os.MkdirAll(filepath.Join(r.Dir, ".archon", "closing"), 0o755); err != nil {
+	r.Write(".archon/closing/login-fix/feature.md", "original\n")
+	if err := os.RemoveAll(filepath.Join(r.Dir, "openspec/changes/login-fix")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(filepath.Join(r.Dir, "openspec/changes/login-fix"), filepath.Join(r.Dir, ".archon/closing/login-fix")); err != nil {
+	_, err := run(r, nil)
+	if !errors.Is(err, ErrNotReady) {
 		t.Fatal(err)
 	}
-	if _, err := run(r, nil); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "move .archon/closing/login-fix back to openspec/changes/login-fix") {
+	wantAll(t, err.Error(), "git reset", "move .archon/closing/login-fix back to openspec/changes/login-fix")
+
+	// A finished close that could not delete its backup is not an interrupted one.
+	r = changeRepo(t, "low", nil)
+	r.Write(".archon/closing/login-fix.done/feature.md", "old\n")
+	if _, err := run(r, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, ".archon")); err == nil {
+		t.Error("the finished backup was left behind")
+	}
+}
+
+func TestCloseRefusesPathsGitIgnores(t *testing.T) {
+	for _, pattern := range []string{"openspec/map.md", "openspec/changes/archive/", "report.md"} {
+		r := changeRepo(t, "low", nil)
+		r.Write(".gitignore", pattern+"\n")
+		r.Commit("chore: ignore")
+		if _, err := run(r, func(o *Options) { o.Check = true }); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "ignored by git") {
+			t.Errorf("%s: %v", pattern, err)
+		}
+	}
+}
+
+// git add can fail after it staged some of the paths.
+func TestUnstageRestoresTheIndex(t *testing.T) {
+	r := changeRepo(t, "low", nil)
+	r.Git("mv", "openspec/changes/login-fix", "openspec/changes/moved")
+	r.Write("new.md", "x\n")
+	r.Git("add", "new.md")
+	g := gitRunner{r.Dir}
+	if err := g.unstage("openspec/changes/login-fix", "openspec/changes/moved", "never/existed"); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.Git("diff", "--cached", "--name-only"); s != "new.md" {
+		t.Errorf("staged: %q", s)
+	}
+	if err := (gitRunner{r.Dir}).unstage("new.md"); err != nil || r.Git("diff", "--cached", "--name-only") != "" {
 		t.Errorf("%v", err)
 	}
+}
+
+func TestCloseKeepsTheUsersReport(t *testing.T) {
+	r := changeRepo(t, "low", nil)
+	r.Write("openspec/changes/login-fix/report.md", "my notes\n")
+	if _, err := run(r, nil); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "report.md already exists") {
+		t.Errorf("%v", err)
+	}
+	wantAll(t, read(t, r, "openspec/changes/login-fix/report.md"), "my notes")
 }
 
 func TestCloseDoesNotAdoptAFolderMovedByHand(t *testing.T) {
@@ -445,6 +506,13 @@ func TestCloseRefusesSymlinks(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(target); string(b) != "keep\n" {
 		t.Error("wrote through the link")
+	}
+	r = changeRepo(t, "low", nil)
+	if err := os.Symlink("../../../notes/login.md", filepath.Join(r.Dir, "openspec/changes/login-fix/link.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(r, nil); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "link.md is not a regular file") {
+		t.Errorf("a relative link breaks one level deeper: %v", err)
 	}
 }
 

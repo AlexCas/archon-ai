@@ -12,16 +12,17 @@ var (
 	sections   = []string{"Spec", "Scope", "Tasks", "Result", "Next step", "Log"}
 	resultKeys = []string{"Changed", "Why", "Tested", "Not tested"}
 
-	// Anything that looks like a requirement or a task counts, so an unusual list
-	// style cannot hide one; a task must then match taskLine exactly.
-	itemMark = `^\s*(?:[-*+]|\d+[.)]|#+)\s+(?:\[.\]\s*)?(?i:task |requirement )?[*_` + "`" + `]*`
-	specLike = regexp.MustCompile(itemMark + `(S\d+)\b`)
-	taskLike = regexp.MustCompile(itemMark + `(T\d+)\b`)
-	riskLine = regexp.MustCompile(`^- Risk: (low|medium|high)(?:\.|$)`)
-	taskLine = regexp.MustCompile(`^- (T\d+) \(([^)]+)\) (?:inline|delegated[^,]*), ([a-z ]+)(?:\.|$)`)
-	specRef  = regexp.MustCompile(`^S(\d+)(?:-S?(\d+))?$`)
-	shaList  = regexp.MustCompile("\\bCommits? ((?:`?[0-9a-f]{7,40}\\b`?(?:, and |, | and )?)+)")
-	shaValue = regexp.MustCompile(`[0-9a-f]{7,40}`)
+	// Any line that starts with an id counts, whatever its list style, so an
+	// unusual one cannot hide a task; a task must then match taskLine exactly.
+	itemMark    = `^\W*(?:\d+[.)]\W*)?(?:[xX]\]\W*)?(?i:task\W+|requirement\W+)?`
+	specLike    = regexp.MustCompile(itemMark + `(S\d+)\b`)
+	taskLike    = regexp.MustCompile(itemMark + `(T\d+)\b`)
+	riskLine    = regexp.MustCompile(`^- Risk: (low|medium|high)(?:\.|$)`)
+	taskLine    = regexp.MustCompile(`^- (T\d+) \(([^)]+)\) (?:inline|delegated[^,]*), ([a-z ]+)(?:\.|$)`)
+	specRef     = regexp.MustCompile(`^S(\d+)(?:-S?(\d+))?$`)
+	shaList     = regexp.MustCompile("\\bCommits? ((?:`?[0-9a-f]{7,40}\\b`?(?:, and |, | and )?)+)")
+	placeholder = regexp.MustCompile(`^<[^<>]*>\.?$`)
+	shaValue    = regexp.MustCompile(`[0-9a-f]{7,40}`)
 )
 
 // document is a parsed feature.md, in LF form.
@@ -117,13 +118,20 @@ func (d *document) findSections() (problems []string) {
 }
 
 func (d *document) checkRisk() []string {
+	found := 0
 	for _, l := range d.prose("Scope") {
 		if m := riskLine.FindStringSubmatch(l); m != nil {
-			d.highRisk = m[1] == "high"
-			return nil
+			found++
+			d.highRisk = d.highRisk || m[1] == "high"
 		}
 	}
-	return []string{"## Scope has no `- Risk: low|medium|high. ...` line"}
+	switch found {
+	case 0:
+		return []string{"## Scope has no `- Risk: low|medium|high. ...` line"}
+	case 1:
+		return nil
+	}
+	return []string{"## Scope has more than one Risk line"}
 }
 
 func (d *document) checkTasks(specs map[string]bool) (problems []string) {
@@ -213,10 +221,10 @@ func (d *document) checkResult() (problems []string) {
 		ok := slices.ContainsFunc(d.prose("Result"), func(l string) bool {
 			v, found := strings.CutPrefix(l, "- "+k+":")
 			v = strings.TrimSpace(v)
-			return found && v != "" && !strings.HasPrefix(v, "<") && !strings.EqualFold(strings.Trim(v, "."), "todo")
+			return found && v != "" && !placeholder.MatchString(v) && !strings.EqualFold(strings.Trim(v, "."), "todo")
 		})
 		if !ok {
-			problems = append(problems, fmt.Sprintf("## Result has no `- %s: ...` line", k))
+			problems = append(problems, fmt.Sprintf("the `- %s: ...` line of ## Result is missing, empty or a placeholder", k))
 		}
 	}
 	return problems

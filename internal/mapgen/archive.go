@@ -44,7 +44,7 @@ func RewriteMove(root, oldRel, newRel string) error {
 		// Only a link that is broken here and that the shift repairs is
 		// rewritten. Links inside the moved folder still resolve, dead links stay
 		// as they were authored, and repeated Backfill runs produce zero diff.
-		rewritten := rewriteIf(content, fileOldDir, fileNewDir, func(target, newTarget string) bool {
+		rewritten := rewrite(content, fileOldDir, fileNewDir, func(target, newTarget string) bool {
 			_, ok := Resolve(p, target)
 			_, repaired := Resolve(p, newTarget)
 			return !ok && repaired
