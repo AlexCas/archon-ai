@@ -46,6 +46,7 @@ func TestODDFrontDoor(t *testing.T) {
 			"Never classify by file count",
 		}},
 		{"Classification_HighRisk", []string{"high-risk (security, permissions, data loss)", "is large"}},
+		{"Route_SmallDocumentedByCommit", []string{"Its commit is its only document: the body says what changed, why, what was tested and what was not"}},
 		{"Route_SmallInline", []string{"Small work runs inline", "no phases, no state.yaml, no preflight, no gates"}},
 		{"Route_LargeFeature", []string{
 			"Large work takes the feature route by default",
@@ -352,24 +353,24 @@ func TestFeatureRouteContract(t *testing.T) {
 			"the user's explicit decision",
 			"never grant it yourself",
 		}},
-		{"CloseKeepsSummary", []string{
-			"`archon review summary --change {name}`",
-			"before you move or edit anything",
-			"`review-summary.md`",
-			"only when it exits zero",
-		}},
-		{"CloseMovesFolder", []string{
-			"openspec/changes/archive/YYYY-MM-DD-{name}/",
-			"`archon map --backfill`",
-			"`archon map --check`",
-			"SESSION_STATUS.md",
-		}},
-		{"CloseRequiresDoneTasks", []string{
-			"every task, including main-spec update tasks, is done before close",
+		{"CloseIsOneCommand", []string{
+			"`archon close --change {name}`",
+			"`--check` lists everything that is missing without writing",
+			"It never commits: commit what it staged, alone, as the closing commit",
+			"Never move the folder by hand",
 			"never use `sdd-archive`",
 		}},
+		{"CloseDecisionIsTheUsers", []string{"pass their words verbatim with `--decision`"}},
+		{"CloseRequiresDoneTasks", []string{"every task, including main-spec update tasks, is done"}},
+		{"DocumentLinesAreRead", []string{
+			"`- T1 (S1, S2) inline, done. <evidence>. Commit <sha>.`",
+			"`- Risk: low|medium|high. <reason>`",
+			"`- Changed:`, `- Why:`, `- Tested:` and `- Not tested:`",
+			"Write the Result before the review",
+		}},
+		{"ReportIsThePullRequest", []string{"use `report.md` from the archived folder as its body"}},
 	}
-	sections := []string{"## Spec", "## Scope", "## Tasks", "## Next step", "## Log"}
+	sections := []string{"## Spec", "## Scope", "## Tasks", "## Result", "## Next step", "## Log"}
 	for _, h := range oddHarnesses {
 		section := featureRouteSection(oddRender(t, h))
 		for _, c := range cases {

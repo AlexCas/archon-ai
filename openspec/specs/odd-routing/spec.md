@@ -218,7 +218,8 @@ Scenario: Passing resume test allows small
 
 ### Requirement: Route by Size
 
-Small work MUST run inline on the leader. Large work MUST take the [[odd-feature-route]]
+Small work MUST run inline on the leader, and its commit MUST be its document: the body says
+what changed, why, what was tested and what was not. Large work MUST take the [[odd-feature-route]]
 by default (`openspec/changes/{name}/feature.md`, no `state.yaml`, no phases), including
 high-risk work (security, permissions, data loss, shared contracts), which MUST then pass
 a high-tier `archon review` ([[odd-review]]) before Close. Large work MUST take the SDD
@@ -236,6 +237,7 @@ Scenario: Small work runs inline
   Given authorized work classified small
   When the leader routes it
   Then it is done inline without SDD phases or state.yaml
+  And its commit body says what changed, why, what was tested and what was not
 ```
 
 #### Scenario: Large work takes the feature route

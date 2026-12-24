@@ -87,3 +87,28 @@ func mustReadFile(t *testing.T, path string) string {
 	}
 	return string(data)
 }
+
+// Links between files of the moved folder keep working, and a dead link neither
+// changes nor makes a second run shift the links that were already repaired.
+func TestRewriteMove_InnerAndDeadLinks(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "openspec", "changes", "archive", "2026-01-01-x")
+	mustMkdirAll(t, filepath.Join(root, "openspec", "specs", "foo"))
+	writeFile(t, filepath.Join(root, "openspec", "specs", "foo", "spec.md"), "# foo\n")
+	mustMkdirAll(t, filepath.Join(dir, "research"))
+	writeFile(t, filepath.Join(dir, "feature.md"), "[n](research/n.md) [s](../../specs/foo/spec.md) [dead](nowhere.md)\n")
+	writeFile(t, filepath.Join(dir, "research", "n.md"), "[f](../feature.md#log) [s](../../../specs/foo/spec.md)\n")
+	for run := 1; run <= 2; run++ {
+		if err := RewriteMove(root, "changes/x", "changes/archive/2026-01-01-x"); err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]string{
+			"feature.md":    "[n](research/n.md) [s](../../../specs/foo/spec.md) [dead](nowhere.md)\n",
+			"research/n.md": "[f](../feature.md#log) [s](../../../../specs/foo/spec.md)\n",
+		} {
+			if got := mustReadFile(t, filepath.Join(dir, name)); got != want {
+				t.Errorf("run %d, %s: %q, want %q", run, name, got, want)
+			}
+		}
+	}
+}

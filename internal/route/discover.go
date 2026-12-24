@@ -44,8 +44,8 @@ func ReadState(root, changeName string) (phase, status string) {
 }
 
 // activeChangeRe parses a "Active change:" field from SESSION_STATUS.md,
-// tolerant of markdown bold/spacing drift (e.g. "**Active change**: foo").
-var activeChangeRe = regexp.MustCompile(`(?i)\*{0,2}active change\*{0,2}\s*:\**\s*([A-Za-z0-9._-]+)`)
+// tolerant of markdown bold, code and spacing drift (e.g. "**Active change**: foo").
+var activeChangeRe = regexp.MustCompile(`(?i)\*{0,2}active change\*{0,2}\s*:[\s*` + "`" + `]*([A-Za-z0-9._-]+)`)
 
 // readActiveChangeFromSessionStatus parses the "Active change:" field from
 // SESSION_STATUS.md at the repo root (fsys root). Returns ("", false) when
@@ -55,10 +55,16 @@ func readActiveChangeFromSessionStatus(fsys fs.FS) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	scanner := bufio.NewScanner(strings.NewReader(string(data)))
+	return ParseActiveChange(string(data))
+}
+
+// ParseActiveChange returns the change named by the "Active change:" field of a
+// SESSION_STATUS.md text.
+func ParseActiveChange(text string) (string, bool) {
+	scanner := bufio.NewScanner(strings.NewReader(text))
 	for scanner.Scan() {
 		if m := activeChangeRe.FindStringSubmatch(scanner.Text()); m != nil {
-			if name := strings.TrimSpace(m[1]); name != "" {
+			if name := strings.TrimRight(m[1], "."); name != "" {
 				return name, true
 			}
 		}

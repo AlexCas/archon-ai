@@ -51,6 +51,8 @@ this preamble is authored prose and is preserved across every regeneration. See
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
+### 2026-12-24
+- [archon-close](changes/archive/2026-12-24-archon-close/feature.md)
 ### 2026-12-23
 - [autonomy-followup](changes/archive/2026-12-23-autonomy-followup/feature.md)
 - [autonomy-policy](changes/archive/2026-12-23-autonomy-policy/feature.md)
