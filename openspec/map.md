@@ -47,11 +47,12 @@ this preamble is authored prose and is preserved across every regeneration. See
 | Change | Phase | Status |
 |--------|-------|--------|
 | [ai-orchestration-harness](changes/ai-orchestration-harness/proposal.md) |  |  |
-| [archon-close](changes/archon-close/feature.md) |  |  |
 | [issue-16-leader-personality](changes/issue-16-leader-personality/proposal.md) |  |  |
 | [opencode-phase-subagents](changes/opencode-phase-subagents/proposal.md) | design | in_progress |
 
 ## Archive
+### 2026-12-24
+- [archon-close](changes/archive/2026-12-24-archon-close/feature.md)
 ### 2026-12-23
 - [autonomy-followup](changes/archive/2026-12-23-autonomy-followup/feature.md)
 - [autonomy-policy](changes/archive/2026-12-23-autonomy-policy/feature.md)

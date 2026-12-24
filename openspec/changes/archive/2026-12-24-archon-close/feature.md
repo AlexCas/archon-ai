@@ -36,7 +36,7 @@ Branch: `claude/project-thread-jsaujv` (from `master` at e77b9ac). Delivery: pus
 
 ## Next step
 
-The user decides how to close after two failed reviews.
+None: closed on 2026-12-24.
 
 ## Log
 
@@ -46,3 +46,5 @@ The user decides how to close after two failed reviews.
 - 2026-12-24: the second `archon review` cycle (4 lenses, 1 blocking, 16 advisory) failed, so the review is escalated. Its R2 findings come from a run that saved them before a usage limit stopped the others; R1, R3 and R4 ran again on the same candidate.
 - 2026-12-24: while the user's decision was pending, an independent agent reviewed c681bdb outside `archon review` (its record stays escalated). It reproduced 2 blocking and 10 advisory findings; T5 fixes them.
 - 2026-12-24: another independent agent checked 6478327: nothing blocking, 7 advisory. T6 fixes the two regressions. Known limits that stay: plain prose in Spec is not refused; a `.gitignore` inside the change folder is not checked; links with a title, reference links, links from files outside `openspec/` and links to the root `SESSION_STATUS.md` can break without a warning; an interrupt that no git call sees lets the close finish; the recovery advice also refreshes a map that was already stale.
+- 2026-12-24: closed with `archon close`; review escalated at tier high, 1 blocking and 16 advisory findings.
+- 2026-12-24, the user's decision to close, verbatim: "Archivar y abrir el PR"
